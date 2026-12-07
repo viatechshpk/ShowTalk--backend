@@ -1,3 +1,14 @@
+    ALTER TABLE app_user
+    DROP CONSTRAINT IF EXISTS app_user_role_check;
+
+ALTER TABLE app_user
+    ADD CONSTRAINT app_user_role_check
+        CHECK (role IN ('USER', 'MODERATOR', 'ADMIN'));
+
+ALTER TABLE program
+    ADD COLUMN IF NOT EXISTS image_url TEXT;
+
+CREATE UNIQUE INDEX IF NOT EXISTS program_title_key ON program (title);
 
 INSERT INTO app_user (username, email, password_hash, role)
 VALUES (

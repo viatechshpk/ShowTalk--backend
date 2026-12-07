@@ -32,8 +32,8 @@ public class CommentController {
     }
 
 
-    @Operation(summary = "Post a comment to a live program")
-    @SecurityRequirement(name = "bearerAuth")
+    @Operation(summary = "Post a comment to a live program")    //Delete all of these that have to do with swagger cause we are going to do them with
+    @SecurityRequirement(name = "bearerAuth")                   //  open api file
     @ApiResponse(responseCode = "201", description = "Comment created")
     @PostMapping("/{programId}/comments")
     public ResponseEntity<CommentResponse> postComment(@PathVariable Long programId , @Valid  @RequestBody CommentRequest request, @AuthenticationPrincipal Jwt jwt) {

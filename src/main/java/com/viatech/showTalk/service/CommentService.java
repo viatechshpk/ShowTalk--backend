@@ -66,7 +66,7 @@ public class CommentService {
 
         log.info("Comment posted: {}", comment.getId());
 
-        return commentMapper.commentToCommentResponse(comment,0L);
+        return commentMapper.commentToCommentResponse(comment,0L);   // Why do you need to return like count by default will be null?
     }
 
 
@@ -106,7 +106,7 @@ public class CommentService {
            }
 
            log.info("Comment deleted: {}", commentId);
-           commentRepository.deleteById(commentId);
+           commentRepository.deleteById(commentId);   //check this cause it will throw error if you delete a comment that has likes
 
 
     }

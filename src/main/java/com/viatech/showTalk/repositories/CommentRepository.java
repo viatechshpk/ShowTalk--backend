@@ -57,7 +57,7 @@ public interface CommentRepository extends JpaRepository<Comment, Long> {
                 FROM Comment c
                 WHERE c.program.id = :programId
                 """
-    )
+    )    //Are you sure this query is correct will have a look again togather
     Page<CommentResponse> findAllByProgram_Id(
             @Param("programId") Long programId,
             Pageable pageable
