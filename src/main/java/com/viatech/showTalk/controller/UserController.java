@@ -26,9 +26,7 @@ public class UserController {
         this.userService = userService;
     }
 
-    @Operation(summary = "Get the current user")
-    @SecurityRequirement(name = "bearerAuth")
-    @ApiResponse(responseCode = "200", description = "Current user profile")
+
     @GetMapping("/me")
 
     public RegisterResponse getUser(@AuthenticationPrincipal Jwt jwt) {

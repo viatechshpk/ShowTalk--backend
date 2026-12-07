@@ -19,6 +19,8 @@ import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
 import com.viatech.showTalk.entites.Role;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 
 @Service
 @Slf4j
@@ -99,6 +101,30 @@ public class UserService {
                 appUserRepository.findById(userId)
                         .orElseThrow(() -> new UserNotFoundException("User not found"))
         );
+    }
+
+    @Transactional(readOnly = true)
+    public Page<RegisterResponse> getUsers(Pageable pageable) {
+        return appUserRepository.findAll(pageable).map(appUserMapper::userToResponse);
+    }
+
+    @Transactional
+    public RegisterResponse promoteToModerator(Long userId, Long adminId) {
+        User user = appUserRepository.findById(userId)
+                .orElseThrow(() -> new UserNotFoundException("User not found"));
+
+        if (user.getRole() == Role.ADMIN) {
+            throw new IllegalArgumentException("An admin cannot be changed to a moderator");
+        }
+
+        if (user.getRole() == Role.MODERATOR) {
+            return appUserMapper.userToResponse(user);
+        }
+
+        user.setRole(Role.MODERATOR);
+        User savedUser = appUserRepository.save(user);
+        log.info("Admin {} promoted user {} to moderator", adminId, userId);
+        return appUserMapper.userToResponse(savedUser);
     }
 
 

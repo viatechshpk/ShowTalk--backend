@@ -82,7 +82,9 @@ public class SecurityConfig {
                         //are accessed  without authentication
                         .requestMatchers(
                                 "/api/auth/login",
-                                "/api/auth/register"
+                                "/api/auth/register",
+                                "/v3/api-docs/**",
+                                "/swagger-ui/**"
 
                         ).permitAll()
                         .requestMatchers(HttpMethod.GET,

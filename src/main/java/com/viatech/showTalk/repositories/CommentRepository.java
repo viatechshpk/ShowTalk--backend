@@ -28,40 +28,59 @@ public interface CommentRepository extends JpaRepository<Comment, Long> {
 
     @Query(
             value = """
-                SELECT new com.viatech.showTalk.DTO.CommentResponse(
-                    c.id,
-                    c.text,
-                    c.imageUrl,
-                    c.createdAt,
-                    a.id,
-                    p.id,
-                    a.username,
-                    COUNT(l.id)
-                )
-                FROM Comment c
-                JOIN c.author a
-                JOIN c.program p
-                LEFT JOIN c.likes l
-                WHERE p.id = :programId
-                GROUP BY
-                    c.id,
-                    c.text,
-                    c.imageUrl,
-                    c.createdAt,
-                    a.id,
-                    p.id,
-                    a.username
-                """,
+        SELECT new com.viatech.showTalk.DTO.CommentResponse(
+            c.id,
+            c.text,
+            c.imageUrl,
+            c.createdAt,
+            c.author.id,
+            c.program.id,
+            c.author.username,
+            CAST(SIZE(c.likes) AS long),
+            CASE WHEN EXISTS (
+                SELECT 1 FROM c.likes l WHERE l.user.id = :userId
+            ) THEN true ELSE false END
+        )
+        FROM Comment c
+        WHERE c.program.id = :programId
+        """,
             countQuery = """
-                SELECT COUNT(c)
-                FROM Comment c
-                WHERE c.program.id = :programId
-                """
-    )    //Are you sure this query is correct will have a look again togather
-    Page<CommentResponse> findAllByProgram_Id(
+        SELECT COUNT(c)
+        FROM Comment c
+        WHERE c.program.id = :programId
+        """
+    )
+    Page<CommentResponse> findAllByAuthorWithLikeCount(
             @Param("programId") Long programId,
+            @Param("userId") Long userId,
             Pageable pageable
     );
-
+        //Are you sure this query is correct will have a look again togather
+        @Query(
+                value = """
+        SELECT new com.viatech.showTalk.DTO.CommentResponse(
+            c.id,
+            c.text,
+            c.imageUrl,
+            c.createdAt,
+            c.author.id,
+            c.program.id,
+            c.author.username,
+            CAST(SIZE(c.likes) AS long),
+            false
+        )
+        FROM Comment c
+        WHERE c.program.id = :programId
+        """,
+                countQuery = """
+        SELECT COUNT(c)
+        FROM Comment c
+        WHERE c.program.id = :programId
+        """
+        )
+        Page<CommentResponse> findCommentsWithLikeCount(
+                @Param("programId") Long programId,
+                Pageable pageable
+        );
 
 }

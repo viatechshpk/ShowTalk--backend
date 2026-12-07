@@ -2,7 +2,6 @@ package com.viatech.showTalk.service;
 
 import com.viatech.showTalk.DTO.CommentRequest;
 import com.viatech.showTalk.DTO.CommentResponse;
-import com.viatech.showTalk.DTO.LikeResponse;
 import com.viatech.showTalk.entites.*;
 import com.viatech.showTalk.exceptions.*;
 import com.viatech.showTalk.repositories.CommentRepository;
@@ -18,8 +17,6 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 
 import java.time.Instant;
-import java.util.ArrayList;
-import java.util.List;
 
 @Service
 @Slf4j
@@ -66,17 +63,27 @@ public class CommentService {
 
         log.info("Comment posted: {}", comment.getId());
 
-        return commentMapper.commentToCommentResponse(comment,0L);   // Why do you need to return like count by default will be null?
+        return commentMapper.commentToCommentResponse(comment,0L, false);// Why do you need to return like count by default will be null?
+                                                                // i return the like count because the entity does not store the like count so the mapper needs it passed
+
     }
 
 
+
+
     @Transactional(readOnly = true)
-    public Page<CommentResponse> getComments(Long programId , Pageable pageable ) {
+    public Page<CommentResponse> getComments(Long programId,Long userId ,Pageable pageable ) {
 
         if (!programRepository.existsById(programId)) {
             throw new ProgramNotFoundException("Program not found");
         }
-        return commentRepository.findAllByProgram_Id(programId,pageable);
+
+        if(userId == -1L) {
+            return commentRepository.findCommentsWithLikeCount(programId,pageable);
+        }
+
+        return commentRepository.findAllByAuthorWithLikeCount(programId,userId,pageable);
+
 
     }
 
@@ -106,7 +113,8 @@ public class CommentService {
            }
 
            log.info("Comment deleted: {}", commentId);
-           commentRepository.deleteById(commentId);   //check this cause it will throw error if you delete a comment that has likes
+
+           commentRepository.deleteById(commentId);
 
 
     }
@@ -117,7 +125,7 @@ public class CommentService {
 
 
     @Transactional
-    public LikeResponse likeComment(Long commentId, Long userId) {
+    public CommentResponse likeComment(Long commentId, Long userId) {
         Comment comment = commentRepository.findById(commentId)
                 .orElseThrow(() ->
                         new CommentNotFoundException("comment not found"));
@@ -132,7 +140,7 @@ public class CommentService {
         if (existingLike != null) {
             likeRepository.delete(existingLike);
             log.info("User {} unliked comment {}", userId, commentId);
-            return null; // Unlike: stop here.
+            return commentMapper.commentToCommentResponse(comment, countLikesPerComment(commentId),false);
         }
 
         Like like = new Like();
@@ -142,7 +150,9 @@ public class CommentService {
 
         Like savedLike = likeRepository.save(like);
         log.info("User {} liked comment {}", userId, commentId);
-        return likeMapper.likeToResponse(savedLike);
+
+
+        return commentMapper.commentToCommentResponse(comment, countLikesPerComment(commentId),true);
     }
 
 
@@ -157,7 +167,7 @@ public class CommentService {
             throw new CommentNotFoundException("The comment does not exist");
         }
 
-        return likeRepository.countByComment(comment);   //this one returns long not int
+        return likeRepository.countByComment(comment);
 
 
 
