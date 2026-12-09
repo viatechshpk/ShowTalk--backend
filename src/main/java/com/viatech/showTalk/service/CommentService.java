@@ -105,7 +105,7 @@ public class CommentService {
 
         boolean isModerator = user.getRole().equals(Role.MODERATOR);
         boolean canDeleteComment = isModerator
-                ? programRepository.existsByIdAndModerator_Id(programId, userId)
+                ? (programRepository.existsByIdAndModerator_Id(programId, userId) || commentRepository.existsByIdAndProgram_IdAndAuthor_Id(commentId, programId, userId))
                 : commentRepository.existsByIdAndProgram_IdAndAuthor_Id(commentId, programId, userId);
 
            if(!canDeleteComment) {
