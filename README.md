@@ -1,61 +1,66 @@
 # ShowTalk Backend
 
-Spring Boot backend for discussing TV programs. Part 1 includes authentication,
-program management, comments and like/unlike toggling.
+Spring Boot REST API for discussing TV programs. This checkout includes
+authentication, program management, comments, likes, and basic admin user
+management. Polls, chat, Kafka, and WebSocket features are not implemented yet;
+the related dependencies in `pom.xml` are future work.
 
-## Implemented features
+## What is implemented
 
-- Registration and login with BCrypt passwords and signed JWT access tokens.
-- Current-user profile, without exposing password hashes.
-- Program creation, reading, updating and deletion. Program titles are unique.
-- Moderator-only program writes; updates and deletion check program ownership.
-- Program pagination and filtering by UPCOMING, LIVE or ARCHIVED status.
-- Comments of 1–300 characters; new comments require a live program.
-- Paginated comment responses with author username and like count.
-- Comment deletion by its author or the moderator who owns the program.
-- Like/unlike toggling for the authenticated user.
-- Consistent JSON errors for handled application errors and security 401/403 errors.
-- PostgreSQL schema and sample data managed by Flyway.
-- Configurable CORS, read-only transactions for reads, and service logging.
-- Swagger examples and bearer-token authorization.
+- Registration and login with BCrypt password hashing and signed JWT access tokens.
+- Current-user profile endpoint that returns a response DTO without password data.
+- Program creation, reading, updating, and deletion. Program titles are unique.
+- Public program pagination and filtering by `UPCOMING`, `LIVE`, or `ARCHIVED`.
+- Moderator-only program writes; only the assigned moderator can update or delete
+  a program.
+- Comments up to 300 characters. New comments can only be posted to live programs.
+- Paged comments with author details, like count, and `likedByMe`.
+- Comment deletion by the author or the program's moderator.
+- A like/unlike toggle for the authenticated user.
+- Admin-only paged user listing and promotion of users to moderator.
+- PostgreSQL schema and seed data managed by Flyway, validation, CORS, service
+  logging, and Swagger UI.
 
-Bad-word filtering is handled by the frontend, as agreed with the manager.
-Backend text validation still rejects blank comments and comments over 300 characters.
-Polls, WebSocket/STOMP and Kafka are Part 2 work.
+Bad-word filtering is handled by the frontend according to the current project
+notes; the backend does not enforce it for direct API callers. See
+[Handover v2](docs/handover.md) for current known issues and validation status.
 
-## Local setup
+## Run locally
 
-Requires Java 21, Docker with Compose, and Git. Use the included Maven wrapper.
+Requires Java 21, Docker with Compose, and Git. The project includes a Maven
+wrapper.
 
 Create a `.env` file in the project root:
 
 ```dotenv
 POSTGRES_USER=showtalk_user
-POSTGRES_PASSWORD=replace-with-your-local-password
+POSTGRES_PASSWORD=replace-with-a-local-password
 ```
 
-Use unquoted values because Spring also reads this file as properties.
-Keep `.env` and generated private keys out of Git.
+Use unquoted values. Keep `.env` and generated private keys out of Git.
 
 The Compose file currently stores database data at
-`/Users/jori/myVolume/postgres_data`. On another computer, change this mount
-or use the declared `postgres_data` named volume before starting Docker.
+`/Users/jori/myVolume/postgres_data`, so adjust that mount on another computer.
+The service currently does not use its declared named volume.
 
 ```bash
 docker compose up -d
 ./mvnw spring-boot:run -Dspring-boot.run.profiles=local
 ```
 
-The API runs at `http://localhost:8080`. PostgreSQL uses port `5432` and the
-`showtalk` database. Missing local JWT keys are generated in `.local-keys`.
+The API runs at `http://localhost:8080`; PostgreSQL listens on `5432` and uses
+the `showtalk` database. Local JWT keys are generated in `.local-keys` if they
+are missing.
 
-Flyway runs `V1__init.sql` and `V2__seed_data.sql` on a fresh database.
-The seed creates a moderator, two viewers, three programs, comments and likes.
-Seed program times are relative to when the migration runs; they are not refreshed
-on every startup. Do not edit migrations already applied to a database; use a new
-versioned migration for later changes.
+Flyway applies `V1__init.sql`, `V2__seed_data.sql`, and `V3__create_admin.sql`
+to a fresh database. V2 seeds a moderator, two viewers, three programs,
+comments, and likes. Program times are relative to when the migration runs and
+are not refreshed on later starts. V3 seeds an admin with a fixed demo
+credential; do not use that bootstrap credential for a shared deployment.
+Do not edit migrations already applied to a database; use a new versioned
+migration for later changes.
 
-## Register, log in and authorize
+## Authentication
 
 Register with `POST /api/auth/register`:
 
@@ -67,10 +72,8 @@ Register with `POST /api/auth/register`:
 }
 ```
 
-New accounts receive the USER role. Both registration and login currently return
-`200 OK` with `accessToken` and `user`.
-
-Log in with `POST /api/auth/login`:
+New accounts receive the `USER` role. Registration and login return `200 OK`
+with an `accessToken` and `user` object. Log in with `POST /api/auth/login`:
 
 ```json
 {
@@ -79,11 +82,14 @@ Log in with `POST /api/auth/login`:
 }
 ```
 
-Protected requests need `Authorization: Bearer <accessToken>`.
-The password above belongs only to the account you register with that example;
-it is not a claim about the seed accounts' password.
+Send the returned token on protected routes:
 
-For a local moderator account, register an account and promote it in the database:
+```http
+Authorization: Bearer <accessToken>
+```
+
+To make a local moderator, register an account, then update its role in the
+local database:
 
 ```bash
 docker compose exec db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
@@ -93,117 +99,92 @@ docker compose exec db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
 UPDATE app_user SET role = 'MODERATOR' WHERE email = 'demo@example.com';
 ```
 
-Then log in again to receive a token with moderator authority.
-ADMIN is a supported stored role, but it does not automatically receive MODERATOR
-permission in the current program endpoints.
+Log in again after changing a role so the new token contains the updated role.
+The admin API can also promote a user to moderator. Admins do not automatically
+get moderator access to program endpoints.
 
-## Endpoints
+## API routes
 
-| Method | Endpoint | Access | Success |
+
+| Method | Path | Access | Current result |
 |---|---|---|---|
-| POST | `/api/auth/register` | Public | 200 |
-| POST | `/api/auth/login` | Public | 200 |
-| GET | `/api/users/me` | Authenticated | 200 |
-| GET | `/api/programs` | Public | 200 |
-| GET | `/api/programs/{id}` | Public | 200 |
-| POST | `/api/programs` | Moderator | 201 |
-| PUT | `/api/programs/{id}` | Program's moderator | 200 |
-| DELETE | `/api/programs/{id}` | Program's moderator | 204 |
-| POST | `/api/programs/{programId}/comments` | Authenticated; program must be live | 201 |
-| GET | `/api/programs/{programId}/comments` | Public | 200 |
-| DELETE | `/api/programs/{programId}/comments/{commentId}` | Author or program's moderator | 204 |
-| POST | `/api/comments/{commentId}/likes` | Authenticated | 201 when liking; 204 when unliking |
-
-Program pagination example:
+| `POST` | `/api/auth/register` | Public | `200`, token and user |
+| `POST` | `/api/auth/login` | Public | `200`, token and user |
+| `GET` | `/api/users/me` | Authenticated | `200`, current user |
+| `GET` | `/api/admin/users` | ADMIN | `200`, paged user DTOs |
+| `PUT` | `/api/admin/users/{id}/moderator` | ADMIN | `200`, promoted user DTO |
+| `GET` | `/api/programs` | Public | `200`, paged programs; optional status |
+| `GET` | `/api/programs/{id}` | Public | `200`, program |
+| `POST` | `/api/programs` | MODERATOR | `201`, created program |
+| `PUT` | `/api/programs/{id}` | Owning MODERATOR | `200`, updated program |
+| `DELETE` | `/api/programs/{id}` | Owning MODERATOR | `204` |
+| `POST` | `/api/programs/{programId}/comments` | Authenticated; program LIVE | `201`, created comment |
+| `GET` | `/api/programs/{programId}/comments` | Public or authenticated | `200`, paged comments |
+| `DELETE` | `/api/programs/{programId}/comments/{commentId}` | Author or owning MODERATOR | `204` |
+| `POST` | `/api/comments/{commentId}/likes` | Authenticated | `201`, comment response for both toggle directions |
 
 ```http
 GET /api/programs?status=LIVE&page=0&size=20&sort=startTime,asc
 ```
 
-Page numbers start at 0. Default page size is 20; maximum is 100.
-Program status is calculated from its start and end times.
-For newest comments first, request an explicit sort:
+Page numbering starts at 0. The default page size is 20 and the maximum is 100.
+Program listing defaults to sorting by `startTime` and `id`. Comment listing
+does not currently set a default sort; request one explicitly when needed:
 
 ```http
 GET /api/programs/10/comments?page=0&size=20&sort=createdAt,desc
 ```
 
-## Like/unlike behavior
+### Admin user management
 
-The same POST endpoint toggles the current user's like. It needs no request body.
-The user ID comes from the JWT, not from a client-supplied ID.
+Use an ADMIN token to list users:
 
-A new like returns `201 Created`:
-
-```json
-{
-  "id": 50,
-  "authorId": 3,
-  "commentId": 25,
-  "createdAt": "2026-12-04T12:00:00Z"
-}
+```http
+GET /api/admin/users?page=0&size=20
 ```
 
-`authorId` is the user who liked the comment. Calling the endpoint again removes
-that user's like and returns `204 No Content` with an empty body. It leaves other
-users' likes unchanged. A missing comment returns 404.
+The paged response includes id, username, email, and role, with no password
+fields. Promote a user with `PUT /api/admin/users/{id}/moderator` and no request
+body. Repeating the request for an existing moderator leaves the role unchanged.
+An ADMIN target cannot be changed through this endpoint; a missing user returns
+404. After promotion, the user needs to log in again for moderator permissions
+to appear in their token.
 
-This is a toggle, so repeated requests change state each time. Avoid automatic
-retries or duplicate submissions. The database prevents duplicate likes for the
-same user and comment; simultaneous toggles are not serialized by this change.
+### Like and unlike
 
-## Error responses
+`POST /api/comments/{commentId}/likes` toggles the current user's like and
+requires no body. The user ID comes from the token. A like adds the row; calling
+the endpoint again removes it. The current controller returns `201 Created`
+with the updated comment response for either action, including the new
+`likeCount` and `likedByMe` values. Repeated requests change state each time, so
+avoid automatic retries or duplicate submissions. Simultaneous toggles are not
+serialized by the application.
 
-Handled errors share these fields:
+## Errors
 
-```json
-{
-  "timestamp": "2026-12-04T12:00:00",
-  "status": 401,
-  "error": "Unauthorized",
-  "message": "Authentication required or token invalid",
-  "path": "/api/comments/25/likes"
-}
-```
+Handled application exceptions and validation failures return a JSON body with
+`timestamp`, `status`, `error`, `message`, and `path`. Validation failures also
+include `fieldErrors`. Security-filter 401 responses currently have an empty
+body, and some malformed or unsupported requests can be returned as 500; see
+the known issues in [Handover v2](docs/handover.md).
 
-- 400: invalid input. Field validation errors also contain `fieldErrors`.
-- 401: missing/invalid token, or invalid login credentials.
-- 403: access denied, such as a USER trying to create a program.
-- 404: resource not found. Ownership checks also use 404 in existing program/comment operations.
-- 409: duplicate registration/title or posting to a program that is not live.
-- 500: unexpected errors; detailed exceptions are logged rather than returned.
+## Swagger UI
 
-Validation example: `"fieldErrors": {"text": ["must not be blank"]}`.
+Open `http://localhost:8080/swagger-ui/index.html`; the OpenAPI document is at
+`http://localhost:8080/v3/api-docs`.
 
-## Swagger
-
-Open `http://localhost:8080/swagger-ui/index.html`.
-The raw specification is at `http://localhost:8080/v3/api-docs`.
-
-1. Register or log in to get an access token.
-2. Click **Authorize** and paste the token without the `Bearer ` prefix.
-3. Expand an endpoint to see examples, responses and required authorization.
-4. Use **Try it out**. Adjust program example dates to the period you want to test.
+1. Register or log in to receive a token.
+2. Select **Authorize** and paste the token without the `Bearer ` prefix.
+3. Expand a route to review its inputs and use **Try it out**.
 
 ## Tests
 
-Run the full suite with Docker running:
+Run the full suite with Java 21 and Docker available:
 
 ```bash
 ./mvnw verify
 ```
 
-The database integration tests and application context test use an isolated
-PostgreSQL 16 Testcontainer. Their fixtures clear only that test database.
-Mockito is loaded with a startup Java agent configured in `pom.xml`.
-
-To run the checks that do not require Docker:
-
-```bash
-./mvnw '-Dtest=*ServiceTest,SecurityErrorHandlerTest,LikeControllerTest,OpenApiDocumentationTest' test
-```
-
-Coverage includes service rules, like/unlike responses, security JSON errors,
-Swagger generation, and database-backed authentication/program/comment/like APIs.
-See [the change guide](docs/backend-changes.md) for the latest validation results
-and an explanation of the changed code.
+The integration tests use an isolated PostgreSQL 16 Testcontainer. No tests
+were run for the current README and handover update; the previous recorded
+results are historical and summarized in [Handover v2](docs/handover.md).
