@@ -29,6 +29,10 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.crypto.password.PasswordEncoder;
 
 import java.util.Optional;
+import java.util.List;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
@@ -213,4 +217,58 @@ public class UserServiceTest {
 
 
 
+
+    @Test
+    void shouldListUsersAsResponseDtos() {
+        PageRequest pageable = PageRequest.of(0, 20);
+        RegisterResponse response = new RegisterResponse(1L, "test", "test@test.com", "USER");
+        when(userRepository.findAll(pageable)).thenReturn(new PageImpl<>(List.of(user), pageable, 1));
+        when(mapper.userToResponse(user)).thenReturn(response);
+
+        Page<RegisterResponse> result = userService.getUsers(pageable);
+
+        assertEquals(List.of(response), result.getContent());
+        assertEquals(1, result.getTotalElements());
+    }
+
+    @Test
+    void shouldPromoteUserToModerator() {
+        when(userRepository.findById(1L)).thenReturn(Optional.of(user));
+        when(userRepository.save(user)).thenReturn(user);
+        RegisterResponse response = new RegisterResponse(1L, "test", "test@test.com", "MODERATOR");
+        when(mapper.userToResponse(user)).thenReturn(response);
+
+        assertEquals(response, userService.promoteToModerator(1L, 9L));
+        assertEquals(Role.MODERATOR, user.getRole());
+        verify(userRepository).save(user);
+    }
+
+    @Test
+    void shouldLeaveExistingModeratorUnchanged() {
+        user.setRole(Role.MODERATOR);
+        when(userRepository.findById(1L)).thenReturn(Optional.of(user));
+        RegisterResponse response = new RegisterResponse(1L, "test", "test@test.com", "MODERATOR");
+        when(mapper.userToResponse(user)).thenReturn(response);
+
+        assertEquals(response, userService.promoteToModerator(1L, 9L));
+        verify(userRepository, never()).save(any());
+    }
+
+    @Test
+    void shouldKeepAdminRole() {
+        user.setRole(Role.ADMIN);
+        when(userRepository.findById(1L)).thenReturn(Optional.of(user));
+
+        assertThrows(IllegalArgumentException.class, () -> userService.promoteToModerator(1L, 9L));
+        assertEquals(Role.ADMIN, user.getRole());
+        verify(userRepository, never()).save(any());
+    }
+
+    @Test
+    void shouldRejectPromotionOfMissingUser() {
+        when(userRepository.findById(99L)).thenReturn(Optional.empty());
+
+        assertThrows(UserNotFoundException.class, () -> userService.promoteToModerator(99L, 9L));
+        verify(userRepository, never()).save(any());
+    }
 }

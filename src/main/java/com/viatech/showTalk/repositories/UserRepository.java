@@ -5,6 +5,7 @@ import com.viatech.showTalk.entites.User;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 
+import java.util.Collection;
 import java.util.Optional;
 
 @Repository
@@ -17,4 +18,6 @@ public interface UserRepository extends JpaRepository<User, Long> {
     Optional<Object> findByIdAndRole(Long id, Role role);
 
     boolean existsByIdAndRole(Long id, Role role);
+
+    Optional<Object> findByIdAndRoleIn(Long id, Collection<Role> roles);
 }

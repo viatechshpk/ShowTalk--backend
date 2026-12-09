@@ -22,6 +22,7 @@ import org.springframework.data.domain.Pageable;
 
 import org.springframework.stereotype.Service;
 
+import org.springframework.security.access.AccessDeniedException;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -60,11 +61,9 @@ public class ProgramService {
             throw new ProgramAlreadyExistsException("A program with this title already exists");
         }
 
-        User moderator = (User) userRepository
-                .findByIdAndRole(moderatorId, Role.MODERATOR)
-                .orElseThrow(() ->
-                        new UserNotFoundException("Moderator not found"));
-
+        User user = (User) userRepository
+                .findByIdAndRoleIn(moderatorId , List.of(Role.MODERATOR, Role.ADMIN))
+                .orElseThrow(() -> new UserNotFoundException("Moderator not found"));
 
         log.info("Creating program {}", request.title());
 
@@ -75,7 +74,7 @@ public class ProgramService {
         program.setEndTime(request.endTime());
         program.setCategory(request.category());
         program.setImageUrl(request.imageUrl());
-        program.setModerator(moderator);
+        program.setModerator(user);
 
        programRepository.save(program);
 
@@ -95,6 +94,30 @@ public class ProgramService {
     public Page<ProgramResponse> getPrograms(Pageable pageable) {
 
         Page<Program> programs = programRepository.findAll(pageable);
+
+        List<ProgramResponse> responses = new ArrayList<>();
+
+        for (Program program : programs.getContent()) {
+            ProgramResponse response =
+                    programMapper.programToResponse(program);
+
+            responses.add(response);
+        }
+
+        //PageImpl wraps the list into a page
+        return new PageImpl<>(
+                responses,
+                pageable,
+                programs.getTotalElements()
+        );
+    }
+
+
+    @Transactional(readOnly = true)
+    public Page<ProgramResponse> getMyPrograms(Pageable pageable , Long moderatorId) {
+
+
+        Page<Program> programs = programRepository.findAllByModerator_Id(moderatorId, pageable);
 
         List<ProgramResponse> responses = new ArrayList<>();
 
@@ -177,31 +200,30 @@ public class ProgramService {
 
 
     @Transactional
+    public ProgramResponse updateProgram(Long id, ProgramRequest request, Long userId) {
+        Program program = programRepository.findById(id)
+                .orElseThrow(() -> new ProgramNotFoundException("Program not found"));
 
-    public ProgramResponse updateProgram(Long id, ProgramRequest request, Long moderatorId) {
-        Optional<Program> result = programRepository.findById(id);
+        User actor = (User) userRepository
+                .findByIdAndRoleIn(userId, List.of(Role.MODERATOR, Role.ADMIN))
+                .orElseThrow(() ->
+                        new AccessDeniedException("Only moderators or admins can update programs"));
 
-        if (result.isEmpty()) {
-            throw new ProgramNotFoundException("Program not found");
-        }
+        boolean isAdmin = actor.getRole() == Role.ADMIN;
+        boolean ownsProgram = program.getModerator().getId().equals(userId);
 
-        if(!programRepository.existsByIdAndModerator_Id(id, moderatorId)){
-            throw new ProgramNotFoundException("Program not found");
+        if (!isAdmin && !ownsProgram) {
+            throw new AccessDeniedException("You can only update your own programs");
         }
 
         if (!request.endTime().isAfter(request.startTime())) {
             throw new IllegalArgumentException("End time must be after start time");
         }
 
-
-        // Exclude this program so keeping its current title is allowed.
         if (programRepository.existsByTitleAndIdNot(request.title(), id)) {
             throw new ProgramAlreadyExistsException("A program with this title already exists");
         }
 
-        log.info("Updating program {}", request.title());
-
-        Program program = result.get();
         program.setTitle(request.title());
         program.setCategory(request.category());
         program.setDescription(request.description());
@@ -209,27 +231,37 @@ public class ProgramService {
         program.setImageUrl(request.imageUrl());
         program.setEndTime(request.endTime());
 
-        program = programRepository.save(program);
+        Program saved = programRepository.save(program);
+        log.info("Updated program {} successfully", saved.getTitle());
 
-        log.info("Updated  program {} successfully ", program.getTitle());
-
-        return programMapper.programToResponse(program);
+        return programMapper.programToResponse(saved);
     }
 
 
 
 
+
+
     @Transactional
-    public void deleteProgram(Long id, Long moderatorId) {
+    public void deleteProgram(Long id, Long userId) {
         Optional<Program> result = programRepository.findById(id);
 
         if (result.isEmpty()) {
             throw new ProgramNotFoundException("Program not found");
         }
 
-        if(!programRepository.existsByIdAndModerator_Id(id, moderatorId)){
-            throw new ProgramNotFoundException("Program not found");
+        User actor = (User) userRepository
+                .findByIdAndRoleIn(userId, List.of(Role.MODERATOR, Role.ADMIN))
+                .orElseThrow(() ->
+                        new AccessDeniedException("Only moderators or admins can update programs"));
+
+        boolean isAdmin = actor.getRole() == Role.ADMIN;
+        boolean ownsProgram = result.get().getModerator().getId().equals(userId);
+
+        if (!isAdmin && !ownsProgram) {
+            throw new AccessDeniedException("You can only update your own programs");
         }
+
 
         log.info("Deleting program {}", id.intValue());
         programRepository.delete(result.get());

@@ -102,7 +102,8 @@ public class CommentServiceTest {
                 author.getId(),
                 program.getId(),
                 author.getUsername(),
-                0L
+                0L,
+                false
         );
 
         comment = new Comment();
@@ -123,8 +124,11 @@ public class CommentServiceTest {
     public void testCreateCommentSuccess() {
         when(programRepository.findById(10L)).thenReturn(Optional.of(program));
         when(userRepository.findById(1L)).thenReturn(Optional.of(author));
-        when(commentMapper.commentToCommentResponse(any(Comment.class), eq(0L)))
-                .thenReturn(expected);
+        when(commentMapper.commentToCommentResponse(
+                any(Comment.class),
+                eq(0L),
+                eq(false)
+        )).thenReturn(expected);
 
         Instant before = Instant.now();
         CommentResponse response = commentService.postComment(request, 1L, 10L);
@@ -141,7 +145,7 @@ public class CommentServiceTest {
         assertNotNull(saved.getCreatedAt());
         assertFalse(saved.getCreatedAt().isBefore(before));
         assertFalse(saved.getCreatedAt().isAfter(after));
-        verify(commentMapper).commentToCommentResponse(saved, 0L);
+        verify(commentMapper).commentToCommentResponse(saved, 0L,false);
     }
 
     @Test
@@ -195,9 +199,9 @@ public class CommentServiceTest {
     public void testGetCommentsSuccess() {
         Page<CommentResponse> comments = new PageImpl<>(List.of(expected), pageable, 21);
         when(programRepository.existsById(10L)).thenReturn(true);
-        when(commentRepository.findAllByProgram_Id(10L, pageable)).thenReturn(comments);
+        when(commentRepository.findCommentsWithLikeCount(10L, pageable)).thenReturn(comments);
 
-        Page<CommentResponse> response = commentService.getComments(10L, pageable);
+        Page<CommentResponse> response = commentService.getComments(10L, -1L,  pageable);
 
         assertEquals(List.of(expected), response.getContent());
         assertEquals(21L, response.getTotalElements());
@@ -208,10 +212,10 @@ public class CommentServiceTest {
     @Test
     public void testGetCommentsEmpty() {
         when(programRepository.existsById(10L)).thenReturn(true);
-        when(commentRepository.findAllByProgram_Id(10L, pageable))
+        when(commentRepository.findCommentsWithLikeCount(10L, pageable))
                 .thenReturn(Page.empty(pageable));
 
-        Page<CommentResponse> response = commentService.getComments(10L, pageable);
+        Page<CommentResponse> response = commentService.getComments(10L, -1L, pageable);
 
         assertTrue(response.isEmpty());
         assertEquals(0L, response.getTotalElements());
@@ -222,7 +226,7 @@ public class CommentServiceTest {
         when(programRepository.existsById(10L)).thenReturn(false);
 
         assertThrows(ProgramNotFoundException.class,
-                () -> commentService.getComments(10L, pageable));
+                () -> commentService.getComments(10L, -1L, pageable));
 
         verifyNoInteractions(commentRepository);
     }
@@ -323,7 +327,18 @@ public class CommentServiceTest {
 
     @Test
     public void testLikeCommentSuccess() {
-        LikeResponse expectedLike = new LikeResponse(50L, 1L, 25L, Instant.now());
+        CommentResponse expectedResponse = new CommentResponse(
+                comment.getId(),
+                comment.getText(),
+                comment.getImageUrl(),
+                comment.getCreatedAt(),
+                author.getId(),
+                program.getId(),
+                author.getUsername(),
+                1L,
+                true
+        );
+
         when(commentRepository.findById(25L)).thenReturn(Optional.of(comment));
         when(userRepository.findById(1L)).thenReturn(Optional.of(author));
         when(likeRepository.findAllByComment_IdAndUser_Id(25L, 1L)).thenReturn(null);
@@ -332,23 +347,31 @@ public class CommentServiceTest {
             saved.setId(50L);
             return saved;
         });
-        when(likeMapper.likeToResponse(any(Like.class))).thenReturn(expectedLike);
+        when(likeRepository.countByComment(comment)).thenReturn(1L);
+        when(commentMapper.commentToCommentResponse(comment, 1L, true))
+                .thenReturn(expectedResponse);
 
         Instant before = Instant.now();
-        assertEquals(expectedLike, commentService.likeComment(25L, 1L));
+        CommentResponse response = commentService.likeComment(25L, 1L);
         Instant after = Instant.now();
+
+        assertEquals(expectedResponse, response);
 
         ArgumentCaptor<Like> captor = ArgumentCaptor.forClass(Like.class);
         verify(likeRepository).save(captor.capture());
+
         Like saved = captor.getValue();
         assertSame(comment, saved.getComment());
         assertSame(author, saved.getUser());
         assertNotNull(saved.getCreatedAt());
         assertFalse(saved.getCreatedAt().isBefore(before));
         assertFalse(saved.getCreatedAt().isAfter(after));
-        verify(likeMapper).likeToResponse(saved);
+
+        verify(commentMapper).commentToCommentResponse(comment, 1L, true);
         verify(likeRepository, never()).delete(any(Like.class));
+        verifyNoInteractions(likeMapper);
     }
+
 
     @Test
     public void testUnlikeComment() {
@@ -356,14 +379,34 @@ public class CommentServiceTest {
         existingLike.setId(50L);
         existingLike.setComment(comment);
         existingLike.setUser(author);
+
+        CommentResponse expectedResponse = new CommentResponse(
+                comment.getId(),
+                comment.getText(),
+                comment.getImageUrl(),
+                comment.getCreatedAt(),
+                author.getId(),
+                program.getId(),
+                author.getUsername(),
+                0L,
+                false
+        );
+
         when(commentRepository.findById(25L)).thenReturn(Optional.of(comment));
         when(userRepository.findById(1L)).thenReturn(Optional.of(author));
-        when(likeRepository.findAllByComment_IdAndUser_Id(25L, 1L)).thenReturn(existingLike);
+        when(likeRepository.findAllByComment_IdAndUser_Id(25L, 1L))
+                .thenReturn(existingLike);
+        when(likeRepository.countByComment(comment)).thenReturn(0L);
+        when(commentMapper.commentToCommentResponse(comment, 0L, false))
+                .thenReturn(expectedResponse);
 
-        assertNull(commentService.likeComment(25L, 1L));
+        CommentResponse response = commentService.likeComment(25L, 1L);
+
+        assertEquals(expectedResponse, response);
 
         verify(likeRepository).delete(existingLike);
         verify(likeRepository, never()).save(any(Like.class));
+        verify(commentMapper).commentToCommentResponse(comment, 0L, false);
         verifyNoInteractions(likeMapper);
     }
 

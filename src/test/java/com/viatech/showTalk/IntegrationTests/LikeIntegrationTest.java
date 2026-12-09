@@ -16,10 +16,12 @@ class LikeIntegrationTest extends BaseIntegrationTest {
                 .post("/api/comments/{id}/likes", commentAId)
                 .then()
                 .statusCode(201)
-                .body("id", notNullValue())
-                .body("authorId", equalTo(userAId.intValue()))
-                .body("commentId", equalTo(commentAId.intValue()))
-                .body("createdAt", notNullValue());
+                .body("id", equalTo(commentAId.intValue()))
+                .body("author", equalTo(userAId.intValue()))
+                .body("programId", equalTo(programAId.intValue()))
+                .body("text", equalTo("Comment A"))
+                .body("likeCount", equalTo(2))
+                .body("likedByMe", equalTo(true));
 
         assertTrue(likeRepository.existsByCommentIdAndUser_Id(commentAId, userAId));
         assertEquals(2, likeRepository.countByComment(commentA));
@@ -27,7 +29,8 @@ class LikeIntegrationTest extends BaseIntegrationTest {
 
     @Test
     void shouldUnlikeOnlyTheCurrentUsersLike() {
-        // Both users like this comment. User B must only remove their own like.
+        // User B already likes this comment. Add User A's like, then toggle
+        // User B's like off.
         saveLike(commentA, userA);
 
         given()
@@ -35,8 +38,10 @@ class LikeIntegrationTest extends BaseIntegrationTest {
                 .when()
                 .post("/api/comments/{id}/likes", commentAId)
                 .then()
-                .statusCode(204)
-                .body(isEmptyString());
+                .statusCode(201)
+                .body("id", equalTo(commentAId.intValue()))
+                .body("likeCount", equalTo(1))
+                .body("likedByMe", equalTo(false));
 
         assertFalse(likeRepository.existsById(likeAId));
         assertTrue(likeRepository.existsByCommentIdAndUser_Id(commentAId, userAId));
@@ -46,19 +51,34 @@ class LikeIntegrationTest extends BaseIntegrationTest {
 
     @Test
     void shouldToggleLikeUnlikeAndLikeAgain() {
-        given().header("Authorization", "Bearer " + userAToken)
-                .when().post("/api/comments/{id}/likes", commentAId)
-                .then().statusCode(201);
+        given()
+                .header("Authorization", "Bearer " + userAToken)
+                .when()
+                .post("/api/comments/{id}/likes", commentAId)
+                .then()
+                .statusCode(201)
+                .body("likeCount", equalTo(2))
+                .body("likedByMe", equalTo(true));
 
-        given().header("Authorization", "Bearer " + userAToken)
-                .when().post("/api/comments/{id}/likes", commentAId)
-                .then().statusCode(204).body(isEmptyString());
+        given()
+                .header("Authorization", "Bearer " + userAToken)
+                .when()
+                .post("/api/comments/{id}/likes", commentAId)
+                .then()
+                .statusCode(201)
+                .body("likeCount", equalTo(1))
+                .body("likedByMe", equalTo(false));
 
         assertFalse(likeRepository.existsByCommentIdAndUser_Id(commentAId, userAId));
 
-        given().header("Authorization", "Bearer " + userAToken)
-                .when().post("/api/comments/{id}/likes", commentAId)
-                .then().statusCode(201);
+        given()
+                .header("Authorization", "Bearer " + userAToken)
+                .when()
+                .post("/api/comments/{id}/likes", commentAId)
+                .then()
+                .statusCode(201)
+                .body("likeCount", equalTo(2))
+                .body("likedByMe", equalTo(true));
 
         assertEquals(2, likeRepository.countByComment(commentA));
     }
@@ -67,9 +87,12 @@ class LikeIntegrationTest extends BaseIntegrationTest {
     void shouldReturnNotFoundForMissingComment() {
         long countBefore = likeRepository.count();
 
-        given().header("Authorization", "Bearer " + userAToken)
-                .when().post("/api/comments/{id}/likes", Long.MAX_VALUE)
-                .then().statusCode(404)
+        given()
+                .header("Authorization", "Bearer " + userAToken)
+                .when()
+                .post("/api/comments/{id}/likes", Long.MAX_VALUE)
+                .then()
+                .statusCode(404)
                 .contentType("application/json")
                 .body("status", equalTo(404))
                 .body("error", equalTo("Not Found"))
@@ -81,32 +104,45 @@ class LikeIntegrationTest extends BaseIntegrationTest {
     }
 
     @Test
+    void shouldRejectLikeWithInvalidToken() {
+        long countBefore = likeRepository.count();
+
+        given()
+                .header("Authorization", "Bearer invalid-token")
+                .when()
+                .post("/api/comments/{id}/likes", commentAId)
+                .then()
+                .statusCode(401)
+                .header("WWW-Authenticate", containsString("Bearer"))
+                .body(isEmptyString());
+
+        assertEquals(countBefore, likeRepository.count());
+    }
+
+    @Test
     void shouldRejectLikeWithoutToken() {
         long countBefore = likeRepository.count();
 
-        given().when().post("/api/comments/{id}/likes", commentAId)
-                .then().statusCode(401)
-                .contentType("application/json")
-                .body("status", equalTo(401))
-                .body("error", equalTo("Unauthorized"))
-                .body("timestamp", notNullValue())
-                .body("message", equalTo("Authentication required or token invalid"))
-                .body("path", equalTo("/api/comments/" + commentAId + "/likes"));
+        given()
+                .when()
+                .post("/api/comments/{id}/likes", commentAId)
+                .then()
+                .statusCode(401)
+                .header("WWW-Authenticate", containsString("Bearer"))
+                .body(isEmptyString());
 
         assertEquals(countBefore, likeRepository.count());
     }
 
     @Test
     void shouldRejectInvalidTokenWithoutRemovingLike() {
-        given().header("Authorization", "Bearer invalid-token")
-                .when().post("/api/comments/{id}/likes", commentAId)
-                .then().statusCode(401)
-                .contentType("application/json")
-                .body("status", equalTo(401))
-                .body("error", equalTo("Unauthorized"))
-                .body("timestamp", notNullValue())
-                .body("message", equalTo("Authentication required or token invalid"))
-                .body("path", equalTo("/api/comments/" + commentAId + "/likes"));
+        given()
+                .header("Authorization", "Bearer invalid-token")
+                .when()
+                .post("/api/comments/{id}/likes", commentAId)
+                .then()
+                .statusCode(401)
+                .body(isEmptyString());
 
         assertTrue(likeRepository.existsById(likeAId));
     }

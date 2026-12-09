@@ -40,7 +40,7 @@ public class ProgramController {
     @PostMapping
     // JWT stores ROLE_MODERATOR in the scope claim. Spring Security default JWT converter adds the prefix SCOPE_,
     // so the resulting authority is SCOPE_ROLE_MODERATOR
-    @PreAuthorize("hasAuthority('SCOPE_ROLE_MODERATOR')")
+    @PreAuthorize("hasAnyAuthority('SCOPE_ROLE_MODERATOR', 'SCOPE_ROLE_ADMIN')")
     public ResponseEntity<ProgramResponse> createProgram(
 
             //valid check the validation annotations of the dto, requestBody converts json object from front to a java object (ProgramRequest)
@@ -77,7 +77,7 @@ public class ProgramController {
 
 
     @PutMapping("/{id}")
-    @PreAuthorize("hasAuthority('SCOPE_ROLE_MODERATOR')")
+    @PreAuthorize("hasAnyAuthority('SCOPE_ROLE_MODERATOR', 'SCOPE_ROLE_ADMIN')")
     public ResponseEntity<ProgramResponse> updateProgram(
             @PathVariable Long id,
             @Valid @RequestBody ProgramRequest request , @AuthenticationPrincipal Jwt jwt) {
@@ -96,13 +96,32 @@ public class ProgramController {
 
 
     @DeleteMapping("/{id}")
-    @PreAuthorize("hasAuthority('SCOPE_ROLE_MODERATOR')")
+    @PreAuthorize("hasAnyAuthority('SCOPE_ROLE_MODERATOR', 'SCOPE_ROLE_ADMIN')")
     public ResponseEntity<Void> deleteProgram(@PathVariable Long id , @AuthenticationPrincipal Jwt jwt) {
 
         programService.deleteProgram(id , jwt.getClaim("userId"));
 
         return ResponseEntity.noContent().build();
     }
+
+    @GetMapping("/manage")
+    @PreAuthorize("hasAnyAuthority('SCOPE_ROLE_MODERATOR', 'SCOPE_ROLE_ADMIN')")
+    public ResponseEntity<Page<ProgramResponse>> managePrograms(
+                                                             @PageableDefault(size = 20, sort = {"startTime", "id"})  @ParameterObject Pageable pageable,
+                                                                @AuthenticationPrincipal Jwt jwt) {
+
+        Page<ProgramResponse> response;
+
+        if ( jwt.getClaim("role").toString().equals("ROLE_ADMIN")) {
+            getPrograms(null, pageable);
+        }
+
+            response = programService.getMyPrograms( pageable, jwt.getClaim("userId"));
+
+
+        return ResponseEntity.ok(response);
+    }
+
 
 
 
