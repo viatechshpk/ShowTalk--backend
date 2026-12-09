@@ -32,9 +32,6 @@ public class CommentController {
     }
 
 
-    @Operation(summary = "Post a comment to a live program")    //Delete all of these that have to do with swagger cause we are going to do them with
-    @SecurityRequirement(name = "bearerAuth")                   //  open api file
-    @ApiResponse(responseCode = "201", description = "Comment created")
     @PostMapping("/{programId}/comments")
     public ResponseEntity<CommentResponse> postComment(@PathVariable Long programId , @Valid  @RequestBody CommentRequest request, @AuthenticationPrincipal Jwt jwt) {
 
@@ -46,19 +43,20 @@ public class CommentController {
     }
 
 
-    @Operation(summary = "List comments with author names and like counts")
-    @ApiResponse(responseCode = "200", description = "Page of comments")
-    @GetMapping("/{programId}/comments")
-    public ResponseEntity<Page<CommentResponse>> getComments(@PathVariable Long programId, @ParameterObject Pageable pageable) {
 
-        Page<CommentResponse> comments = commentService.getComments(programId, pageable);
-        return ResponseEntity.status(HttpStatus.OK).body(comments);
+    @GetMapping("/{programId}/comments")
+    public ResponseEntity<Page<CommentResponse>> getComments(@PathVariable Long programId,@AuthenticationPrincipal Jwt jwt , @ParameterObject Pageable pageable) {
+
+        Long userId = -1L;                      // anonymous: matches no real user
+        if (jwt != null) {
+            userId = jwt.getClaim("userId");
+        }
+
+        return ResponseEntity.ok(commentService.getComments(programId, userId, pageable));
+
     }
 
 
-    @Operation(summary = "Delete a comment as its author or program moderator")
-    @SecurityRequirement(name = "bearerAuth")
-    @ApiResponse(responseCode = "204", description = "Comment deleted; no response body", content = @Content)
     @DeleteMapping("/{programId}/comments/{commentId}")
     public ResponseEntity<Void> deleteComment(@PathVariable Long commentId , @AuthenticationPrincipal Jwt jwt, @PathVariable Long programId) {
         commentService.deleteComment(commentId,programId, jwt.getClaim("userId"));

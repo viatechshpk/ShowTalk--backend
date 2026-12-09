@@ -13,6 +13,7 @@ public interface CommentMapper {
     @Mapping(target = "author", source = "comment.author.id")
     @Mapping(target = "authorUsername", source = "comment.author.username")
     @Mapping(target = "likeCount", source = "likeCount")
-    CommentResponse commentToCommentResponse(Comment comment, long likeCount);
+    @Mapping(target = "likedByMe", source = "likedByMe")
+    CommentResponse commentToCommentResponse(Comment comment, long likeCount, boolean likedByMe);
 
 }

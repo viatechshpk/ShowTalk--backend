@@ -1,5 +1,6 @@
 package com.viatech.showTalk.controller;
 
+import com.viatech.showTalk.DTO.CommentResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -25,14 +26,11 @@ public class LikeController {
     }
 
 
-    @Operation(summary = "Toggle a like on a comment")
-    @SecurityRequirement(name = "bearerAuth")
-    @ApiResponse(responseCode = "201", description = "Like created; call again to remove it")
-    @ApiResponse(responseCode = "204", description = "Like removed; no response body", content = @Content)
-    @PostMapping("/{commentId}/likes")
-    public ResponseEntity<LikeResponse> likeComment(@AuthenticationPrincipal Jwt jwt, @PathVariable  Long commentId) {
 
-        LikeResponse response = likeService.likeComment(commentId, jwt.getClaim("userId"));
+    @PostMapping("/{commentId}/likes")
+    public ResponseEntity<CommentResponse> likeComment(@AuthenticationPrincipal Jwt jwt, @PathVariable  Long commentId) {
+
+        CommentResponse response = likeService.likeComment(commentId, jwt.getClaim("userId"));
         if (response == null) {
             return ResponseEntity.noContent().build();
         }

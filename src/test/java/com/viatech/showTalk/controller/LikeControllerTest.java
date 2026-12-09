@@ -1,5 +1,6 @@
 package com.viatech.showTalk.controller;
 
+import com.viatech.showTalk.DTO.CommentResponse;
 import com.viatech.showTalk.DTO.LikeResponse;
 import com.viatech.showTalk.config.SecurityConfig;
 import com.viatech.showTalk.config.SecurityErrorHandler;
@@ -46,13 +47,20 @@ class LikeControllerTest {
     @Test
     void shouldReturnCreatedWithLikeBody() throws Exception {
         when(commentService.likeComment(25L, 3L))
-                .thenReturn(new LikeResponse(50L, 3L, 25L, Instant.parse("2026-12-04T12:00:00Z")));
+                .thenReturn(new CommentResponse(50L,"Hi","https://example.url",Instant.parse("2026-12-04T12:00:00Z"),1L,1L,"test",0L, false));
 
         mvc.perform(post("/api/comments/25/likes").with(jwt().jwt(token -> token.claim("userId", 3L))))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("id").value(50))
-                .andExpect(jsonPath("authorId").value(3))
-                .andExpect(jsonPath("commentId").value(25));
+                .andExpect(jsonPath("text").value("Hi"))
+                .andExpect(jsonPath("imageUrl").value("https://example.url"))
+                .andExpect(jsonPath("createdAt").value("2026-12-04T12:00:00Z"))
+                .andExpect(jsonPath("author").value(1))
+                .andExpect(jsonPath("programId").value(1))
+                .andExpect(jsonPath("authorUsername").value("test"))
+                .andExpect(jsonPath("likeCount").value(0))
+                .andExpect(jsonPath("likedByMe").value(false));
+
     }
 
     @Test
@@ -80,31 +88,25 @@ class LikeControllerTest {
     }
 
     @Test
-    void shouldReturnJsonWhenTokenIsMissing() throws Exception {
+    void shouldRejectRequestWhenTokenIsMissing() throws Exception {
         mvc.perform(post("/api/comments/25/likes"))
                 .andExpect(status().isUnauthorized())
-                .andExpect(content().contentTypeCompatibleWith("application/json"))
-                .andExpect(jsonPath("status").value(401))
-                .andExpect(jsonPath("error").value("Unauthorized"))
-                .andExpect(jsonPath("timestamp").exists())
-                .andExpect(jsonPath("message").value("Authentication required or token invalid"))
-                .andExpect(jsonPath("path").value("/api/comments/25/likes"));
+                .andExpect(header().exists("WWW-Authenticate"))
+                .andExpect(content().string(""));
 
         verifyNoInteractions(commentService);
     }
 
     @Test
-    void shouldReturnJsonWhenTokenIsInvalid() throws Exception {
-        when(jwtDecoder.decode("invalid-token")).thenThrow(new BadJwtException("Invalid token"));
+    void shouldRejectRequestWhenTokenIsInvalid() throws Exception {
+        when(jwtDecoder.decode("invalid-token"))
+                .thenThrow(new BadJwtException("Invalid token"));
 
-        mvc.perform(post("/api/comments/25/likes").header("Authorization", "Bearer invalid-token"))
+        mvc.perform(post("/api/comments/25/likes")
+                        .header("Authorization", "Bearer invalid-token"))
                 .andExpect(status().isUnauthorized())
-                .andExpect(content().contentTypeCompatibleWith("application/json"))
-                .andExpect(jsonPath("status").value(401))
-                .andExpect(jsonPath("error").value("Unauthorized"))
-                .andExpect(jsonPath("timestamp").exists())
-                .andExpect(jsonPath("message").value("Authentication required or token invalid"))
-                .andExpect(jsonPath("path").value("/api/comments/25/likes"));
+                .andExpect(header().exists("WWW-Authenticate"))
+                .andExpect(content().string(""));
 
         verifyNoInteractions(commentService);
     }

@@ -31,7 +31,7 @@ public class Comment {
     @JoinColumn(nullable = false, name = "program_id")
     private Program program;
 
-    @OneToMany(mappedBy = "comment")
+    @OneToMany(mappedBy = "comment" ,  orphanRemoval = true)
     private List<Like> likes;
 
 
