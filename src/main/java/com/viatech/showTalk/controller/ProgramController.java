@@ -1,9 +1,6 @@
 package com.viatech.showTalk.controller;
 
-import io.swagger.v3.oas.annotations.Operation;
-import io.swagger.v3.oas.annotations.responses.ApiResponse;
-import io.swagger.v3.oas.annotations.media.Content;
-import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+
 
 
 
@@ -20,6 +17,7 @@ import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
@@ -74,6 +72,23 @@ public class ProgramController {
     }
 
 
+    @GetMapping("/manage")
+    @PreAuthorize("hasAnyAuthority('SCOPE_ROLE_MODERATOR', 'SCOPE_ROLE_ADMIN')")
+    public ResponseEntity<Page<ProgramResponse>> managePrograms(
+                                @PageableDefault(size = 20, sort = {"startTime", "id"}) @ParameterObject Pageable pageable,
+                                @AuthenticationPrincipal Jwt jwt,
+                                    Authentication authentication) {
+
+            boolean isAdmin = authentication.getAuthorities().stream()
+            .anyMatch(a -> a.getAuthority().equals("SCOPE_ROLE_ADMIN"));
+
+            if (isAdmin) {
+                return getPrograms(null, pageable);
+            }
+
+        return ResponseEntity.ok(programService.getMyPrograms(pageable, jwt.getClaim("userId")));
+    }
+
 
 
     @PutMapping("/{id}")
@@ -102,24 +117,6 @@ public class ProgramController {
         programService.deleteProgram(id , jwt.getClaim("userId"));
 
         return ResponseEntity.noContent().build();
-    }
-
-    @GetMapping("/manage")
-    @PreAuthorize("hasAnyAuthority('SCOPE_ROLE_MODERATOR', 'SCOPE_ROLE_ADMIN')")
-    public ResponseEntity<Page<ProgramResponse>> managePrograms(
-                                                             @PageableDefault(size = 20, sort = {"startTime", "id"})  @ParameterObject Pageable pageable,
-                                                                @AuthenticationPrincipal Jwt jwt) {
-
-        Page<ProgramResponse> response;
-
-        if ( jwt.getClaim("role").toString().equals("ROLE_ADMIN")) {
-            getPrograms(null, pageable);
-        }
-
-            response = programService.getMyPrograms( pageable, jwt.getClaim("userId"));
-
-
-        return ResponseEntity.ok(response);
     }
 
 
