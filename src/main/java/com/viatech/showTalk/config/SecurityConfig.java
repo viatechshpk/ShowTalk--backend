@@ -1,6 +1,5 @@
 package com.viatech.showTalk.config;
 
-
 import com.nimbusds.jose.JOSEException;
 import com.nimbusds.jose.jwk.JWKSet;
 import com.nimbusds.jose.jwk.RSAKey;
@@ -34,7 +33,6 @@ import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
-
 import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.List;
@@ -52,6 +50,9 @@ public class SecurityConfig {
 
     @Value("${app.security.jwt.generate-if-missing}")
     private boolean generateKeyIfMissing;
+
+    @Value("${app.cors.allowed-origins}")
+    private List<String> allowedOrigins;
 
 
     @Bean
@@ -118,11 +119,7 @@ public class SecurityConfig {
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration config = new CorsConfiguration();
 
-        config.setAllowedOriginPatterns(List.of(
-                "http://localhost:*",
-                "http://127.0.0.1:*",
-                "https://dev-talkshow.via-tech.eu"
-        ));
+        config.setAllowedOriginPatterns(allowedOrigins);
         config.setAllowCredentials(true);
         config.setAllowedMethods(Arrays.asList("GET", "POST", "PATCH", "PUT", "DELETE"));
         config.setAllowedHeaders(List.of("*"));
@@ -172,8 +169,4 @@ public class SecurityConfig {
         decoder.setJwtValidator(JwtValidators.createDefaultWithIssuer("self"));
         return decoder;
     }
-
-
-
-
 }

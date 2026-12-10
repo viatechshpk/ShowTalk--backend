@@ -17,7 +17,5 @@ public interface UserRepository extends JpaRepository<User, Long> {
 
     Optional<Object> findByIdAndRole(Long id, Role role);
 
-    boolean existsByIdAndRole(Long id, Role role);
-
     Optional<Object> findByIdAndRoleIn(Long id, Collection<Role> roles);
 }

@@ -8,8 +8,7 @@ import java.util.Map;
 
 public final class ApiErrorBody {
 
-    private ApiErrorBody() {
-    }
+    private ApiErrorBody() {}
 
     public static Map<String, Object> buildBody(HttpStatus status, String message, String path) {
         Map<String, Object> body = new LinkedHashMap<>();

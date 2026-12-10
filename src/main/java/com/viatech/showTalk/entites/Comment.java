@@ -1,14 +1,12 @@
 package com.viatech.showTalk.entites;
 
 import jakarta.persistence.*;
-import jakarta.validation.constraints.NotNull;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
 import java.time.Instant;
 import java.util.List;
-
 
 @Entity
 @Data
@@ -33,7 +31,4 @@ public class Comment {
 
     @OneToMany(mappedBy = "comment" ,  orphanRemoval = true)
     private List<Like> likes;
-
-
-
 }

@@ -9,7 +9,6 @@ import com.viatech.showTalk.repositories.LikeRepository;
 import com.viatech.showTalk.repositories.ProgramRepository;
 import com.viatech.showTalk.repositories.UserRepository;
 import com.viatech.showTalk.utils.mapper.CommentMapper;
-import com.viatech.showTalk.utils.mapper.LikeMapper;
 import org.springframework.transaction.annotation.Transactional;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
@@ -22,24 +21,19 @@ import java.time.Instant;
 @Slf4j
 public class CommentService {
 
-
     private final CommentRepository commentRepository;
     private final ProgramRepository programRepository;
     private final UserRepository userRepository;
     private final CommentMapper commentMapper;
     private final LikeRepository likeRepository;
-    private final LikeMapper likeMapper;
 
-
-    public CommentService(CommentRepository commentRepository, ProgramRepository programRepository, UserRepository userRepository, CommentMapper commentMapper, LikeRepository likeRepository, LikeMapper likeMapper) {
+    public CommentService(CommentRepository commentRepository, ProgramRepository programRepository, UserRepository userRepository, CommentMapper commentMapper, LikeRepository likeRepository) {
         this.commentRepository = commentRepository;
         this.programRepository = programRepository;
         this.userRepository = userRepository;
         this.commentMapper = commentMapper;
         this.likeRepository = likeRepository;
-        this.likeMapper = likeMapper;
     }
-
 
     @Transactional
     public CommentResponse postComment(CommentRequest request, Long userId, Long programId) {
@@ -65,11 +59,7 @@ public class CommentService {
 
         return commentMapper.commentToCommentResponse(comment,0L, false);// Why do you need to return like count by default will be null?
                                                                 // i return the like count because the entity does not store the like count so the mapper needs it passed
-
     }
-
-
-
 
     @Transactional(readOnly = true)
     public Page<CommentResponse> getComments(Long programId,Long userId ,Pageable pageable ) {
@@ -83,10 +73,7 @@ public class CommentService {
         }
 
         return commentRepository.findAllByAuthorWithLikeCount(programId,userId,pageable);
-
-
     }
-
 
     @Transactional
     public void deleteComment(Long commentId, Long programId , Long userId) {
@@ -113,17 +100,10 @@ public class CommentService {
            }
 
            log.info("Comment deleted: {}", commentId);
-
            commentRepository.deleteById(commentId);
-
-
     }
 
-
-
     //like service
-
-
     @Transactional
     public CommentResponse likeComment(Long commentId, Long userId) {
         Comment comment = commentRepository.findById(commentId)
@@ -148,15 +128,10 @@ public class CommentService {
         like.setUser(user);
         like.setCreatedAt(Instant.now());
 
-        Like savedLike = likeRepository.save(like);
+        likeRepository.save(like);
         log.info("User {} liked comment {}", userId, commentId);
-
-
         return commentMapper.commentToCommentResponse(comment, countLikesPerComment(commentId),true);
     }
-
-
-
 
     @Transactional(readOnly = true)
     public long countLikesPerComment(Long commentId) {
@@ -166,11 +141,7 @@ public class CommentService {
         if(comment == null) {
             throw new CommentNotFoundException("The comment does not exist");
         }
-
         return likeRepository.countByComment(comment);
-
-
-
     }
 
 }

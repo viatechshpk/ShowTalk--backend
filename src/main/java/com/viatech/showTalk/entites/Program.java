@@ -1,7 +1,5 @@
 package com.viatech.showTalk.entites;
 
-
-import com.viatech.showTalk.DTO.CommentRequest;
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
 import lombok.Data;
@@ -10,16 +8,12 @@ import lombok.NoArgsConstructor;
 import java.time.Instant;
 import java.util.List;
 
-
 @Entity
 @Table(name = "program")
 @Data
 @AllArgsConstructor
 @NoArgsConstructor
 public class Program {
-
-
-
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -45,10 +39,7 @@ public class Program {
     @OneToMany(mappedBy = "program")
     List<Comment> comments;
 
-
-
-
-//this is not saved in the db but calculated here
+    // this is not saved in the db but calculated here
     @Transient
     public Status getStatus() {
         Instant now = Instant.now();
@@ -63,9 +54,4 @@ public class Program {
 
         return Status.ARCHIVED;
     }
-
-
-
-
-
 }

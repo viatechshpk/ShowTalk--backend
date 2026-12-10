@@ -7,7 +7,6 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
 
 import java.time.LocalDateTime;
-import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 
@@ -37,14 +36,11 @@ public class User implements UserDetails {
     @OneToMany(mappedBy = "moderator")
     private List<Program> programs;
 
-
-
     @OneToMany(mappedBy = "author")
     private List<Comment> comments;
 
     @OneToMany(mappedBy = "user")
     private List<Like> likes;
-
 
     @Override
     public Collection<? extends GrantedAuthority> getAuthorities() {

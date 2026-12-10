@@ -1,11 +1,5 @@
 package com.viatech.showTalk.controller;
 
-import io.swagger.v3.oas.annotations.Operation;
-import io.swagger.v3.oas.annotations.responses.ApiResponse;
-import io.swagger.v3.oas.annotations.media.Content;
-import io.swagger.v3.oas.annotations.security.SecurityRequirement;
-
-
 import com.viatech.showTalk.DTO.RegisterRequest;
 import com.viatech.showTalk.DTO.LoginRequest;
 import com.viatech.showTalk.DTO.LoginResponse;
@@ -32,8 +26,6 @@ public class AuthController {
         LoginResponse response = appUserService.registerUser(request);
         return  ResponseEntity.ok(response);
     }
-
-
 
     @PostMapping("/login")
     public ResponseEntity<LoginResponse> login(@Valid @RequestBody LoginRequest request) {
