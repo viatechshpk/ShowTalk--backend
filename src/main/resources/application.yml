@@ -16,6 +16,8 @@ app:
     jwt:
       key-dir: ./.local-keys
       generate-if-missing: true
+  cors:
+    allowed-origins: ${CORS_ALLOWED_ORIGINS}
 
 logging:
   file:

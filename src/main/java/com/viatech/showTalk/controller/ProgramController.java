@@ -1,9 +1,4 @@
 package com.viatech.showTalk.controller;
-
-
-
-
-
 import com.viatech.showTalk.DTO.ProgramRequest;
 import com.viatech.showTalk.DTO.ProgramResponse;
 
@@ -26,21 +21,17 @@ import org.springframework.web.bind.annotation.*;
 @RequestMapping("/api/programs")
 public class ProgramController {
 
-
     private final ProgramService programService;
 
     public ProgramController(ProgramService programService) {
         this.programService = programService;
     }
 
-
-
     @PostMapping
     // JWT stores ROLE_MODERATOR in the scope claim. Spring Security default JWT converter adds the prefix SCOPE_,
     // so the resulting authority is SCOPE_ROLE_MODERATOR
     @PreAuthorize("hasAnyAuthority('SCOPE_ROLE_MODERATOR', 'SCOPE_ROLE_ADMIN')")
     public ResponseEntity<ProgramResponse> createProgram(
-
             //valid check the validation annotations of the dto, requestBody converts json object from front to a java object (ProgramRequest)
             @Valid @RequestBody ProgramRequest request,
             //access to the authenticated JWT and its claims
@@ -54,14 +45,10 @@ public class ProgramController {
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 
-
-
     @GetMapping
     public ResponseEntity<Page<ProgramResponse>> getPrograms(@RequestParam(required = false) Status status,
                                                              @PageableDefault(size = 20, sort = {"startTime", "id"})  @ParameterObject Pageable pageable) {
-
         Page<ProgramResponse> response;
-
         if (status == null) {
             response = programService.getPrograms(pageable);
         } else {
@@ -71,25 +58,20 @@ public class ProgramController {
         return ResponseEntity.ok(response);
     }
 
-
     @GetMapping("/manage")
     @PreAuthorize("hasAnyAuthority('SCOPE_ROLE_MODERATOR', 'SCOPE_ROLE_ADMIN')")
     public ResponseEntity<Page<ProgramResponse>> managePrograms(
                                 @PageableDefault(size = 20, sort = {"startTime", "id"}) @ParameterObject Pageable pageable,
-                                @AuthenticationPrincipal Jwt jwt,
-                                    Authentication authentication) {
+                                @AuthenticationPrincipal Jwt jwt, Authentication authentication) {
 
-            boolean isAdmin = authentication.getAuthorities().stream()
-            .anyMatch(a -> a.getAuthority().equals("SCOPE_ROLE_ADMIN"));
+        boolean isAdmin = authentication.getAuthorities().stream().anyMatch(a -> a.getAuthority().equals("SCOPE_ROLE_ADMIN"));
 
-            if (isAdmin) {
-                return getPrograms(null, pageable);
-            }
+        if (isAdmin) {
+            return getPrograms(null, pageable);
+        }
 
         return ResponseEntity.ok(programService.getMyPrograms(pageable, jwt.getClaim("userId")));
     }
-
-
 
     @PutMapping("/{id}")
     @PreAuthorize("hasAnyAuthority('SCOPE_ROLE_MODERATOR', 'SCOPE_ROLE_ADMIN')")
@@ -101,14 +83,11 @@ public class ProgramController {
         return ResponseEntity.ok(response);
     }
 
-
     @GetMapping("/{id}")
     public ResponseEntity<ProgramResponse> getProgram(@PathVariable Long id) {
         ProgramResponse program = programService.getProgram(id);
         return ResponseEntity.ok(program);
     }
-
-
 
     @DeleteMapping("/{id}")
     @PreAuthorize("hasAnyAuthority('SCOPE_ROLE_MODERATOR', 'SCOPE_ROLE_ADMIN')")
@@ -118,8 +97,4 @@ public class ProgramController {
 
         return ResponseEntity.noContent().build();
     }
-
-
-
-
 }

@@ -2,7 +2,6 @@ package com.viatech.showTalk.controller;
 
 import com.viatech.showTalk.DTO.RegisterResponse;
 import com.viatech.showTalk.service.UserService;
-import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.data.domain.Page;

@@ -1,13 +1,11 @@
 package com.viatech.showTalk.entites;
 
-
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
 import java.time.Instant;
-
 
 @Entity
 @Data
@@ -28,5 +26,4 @@ public class Like {
     private Comment comment;
 
     private Instant createdAt;
-
 }

@@ -32,22 +32,17 @@ public class UserService {
     private final AuthenticationManager authenticationManager;
     private final UserMapper appUserMapper;
 
-
-
-
     public UserService(UserRepository appUserRepository, PasswordEncoder passwordEncoder ,
                        JwtUtil jwtUtil, AuthenticationManager authenticationManager, UserMapper appUserMapper) {
         this.appUserRepository = appUserRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtUtil = jwtUtil;
-
         this.authenticationManager = authenticationManager;
         this.appUserMapper = appUserMapper;
     }
 
     @Transactional
     public LoginResponse registerUser(RegisterRequest request) {
-
 
         if (appUserRepository.findByEmail(request.email()).isPresent()) {
             throw new DuplicateUserException("Email already registered");
@@ -66,15 +61,12 @@ public class UserService {
 
         User savedUser = appUserRepository.save(appUser);
         String accessToken = jwtUtil.generateToken(savedUser);
-       RegisterResponse userResponse = appUserMapper.userToResponse(savedUser);
+        RegisterResponse userResponse = appUserMapper.userToResponse(savedUser);
 
 
-       log.info("Registered user {} successfully", userResponse.username());
+        log.info("Registered user {} successfully", userResponse.username());
         return new LoginResponse(accessToken, userResponse);
-
-
     }
-
 
     @Transactional(readOnly = true)
     public LoginResponse login(LoginRequest request) {
@@ -85,7 +77,6 @@ public class UserService {
                         request.password()
                 )
         );
-
         User user = (User) authentication.getPrincipal();
         String accessToken = jwtUtil.generateToken(user);
 
@@ -96,7 +87,6 @@ public class UserService {
 
     @Transactional(readOnly = true)
     public RegisterResponse getCurrentUser(Long userId){
-
         return appUserMapper.userToResponse(
                 appUserRepository.findById(userId)
                         .orElseThrow(() -> new UserNotFoundException("User not found"))
@@ -126,15 +116,5 @@ public class UserService {
         log.info("Admin {} promoted user {} to moderator", adminId, userId);
         return appUserMapper.userToResponse(savedUser);
     }
-
-
-
-
-
-
-
-
-
-
 }
 

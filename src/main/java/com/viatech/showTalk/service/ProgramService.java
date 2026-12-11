@@ -33,8 +33,6 @@ import java.util.Optional;
 @Slf4j
 public class ProgramService {
 
-
-
     private final ProgramRepository programRepository;
     private final ProgramMapper programMapper;
     private final UserRepository userRepository;
@@ -45,9 +43,7 @@ public class ProgramService {
         this.userRepository = userRepository;
     }
 
-
     @Transactional
-
     public ProgramResponse createProgram(ProgramRequest request , Long moderatorId)  {
 
 
@@ -66,7 +62,6 @@ public class ProgramService {
                 .orElseThrow(() -> new UserNotFoundException("Moderator not found"));
 
         log.info("Creating program {}", request.title());
-
         Program program = new Program();
         program.setTitle(request.title());
         program.setDescription(request.description());
@@ -75,20 +70,11 @@ public class ProgramService {
         program.setCategory(request.category());
         program.setImageUrl(request.imageUrl());
         program.setModerator(user);
-
-       programRepository.save(program);
+        programRepository.save(program);
 
         log.info("Created program {}", program.getTitle());
-
-
         return  programMapper.programToResponse(program);
-
-
-
     }
-
-
-
 
     @Transactional(readOnly = true)
     public Page<ProgramResponse> getPrograms(Pageable pageable) {
@@ -111,7 +97,6 @@ public class ProgramService {
                 programs.getTotalElements()
         );
     }
-
 
     @Transactional(readOnly = true)
     public Page<ProgramResponse> getMyPrograms(Pageable pageable , Long moderatorId) {
@@ -136,10 +121,6 @@ public class ProgramService {
         );
     }
 
-
-
-
-
     @Transactional(readOnly = true)
     public ProgramResponse getProgram(Long id) {
 
@@ -150,13 +131,8 @@ public class ProgramService {
         }
 
         Program program = result.get();
-
-
-
-
         return  programMapper.programToResponse(program);
     }
-
 
     @Transactional(readOnly = true)
     public Page<ProgramResponse> searchProgramsByStatus(Status status, Pageable pageable) {
@@ -195,10 +171,6 @@ public class ProgramService {
         );
     }
 
-
-
-
-
     @Transactional
     public ProgramResponse updateProgram(Long id, ProgramRequest request, Long userId) {
         Program program = programRepository.findById(id)
@@ -230,17 +202,11 @@ public class ProgramService {
         program.setStartTime(request.startTime());
         program.setImageUrl(request.imageUrl());
         program.setEndTime(request.endTime());
-
         Program saved = programRepository.save(program);
         log.info("Updated program {} successfully", saved.getTitle());
 
         return programMapper.programToResponse(saved);
     }
-
-
-
-
-
 
     @Transactional
     public void deleteProgram(Long id, Long userId) {
@@ -262,11 +228,7 @@ public class ProgramService {
             throw new AccessDeniedException("You can only update your own programs");
         }
 
-
         log.info("Deleting program {}", id.intValue());
         programRepository.delete(result.get());
     }
-
-
-
 }
