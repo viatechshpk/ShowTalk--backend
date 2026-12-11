@@ -7,6 +7,7 @@ import com.viatech.showTalk.config.SecurityErrorHandler;
 import com.viatech.showTalk.exceptions.CommentNotFoundException;
 import com.viatech.showTalk.repositories.UserRepository;
 import com.viatech.showTalk.service.CommentService;
+import com.viatech.showTalk.service.LikeService;
 import com.viatech.showTalk.service.ProgramService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -36,7 +37,7 @@ class LikeControllerTest {
     private MockMvc mvc;
 
     @MockitoBean
-    private CommentService commentService;
+    private LikeService commentService;
     @MockitoBean
     private ProgramService programService;
     @MockitoBean

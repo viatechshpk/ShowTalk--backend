@@ -1,7 +1,8 @@
 package com.viatech.showTalk.controller;
 
 import com.viatech.showTalk.DTO.CommentResponse;
-import com.viatech.showTalk.service.CommentService;
+import com.viatech.showTalk.service.LikeService;
+import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -10,13 +11,10 @@ import org.springframework.web.bind.annotation.*;
 
 @RestController
 @RequestMapping("/api/comments")
+@RequiredArgsConstructor
 public class LikeController {
 
-    private final CommentService likeService;
-
-    public LikeController(CommentService likeService) {
-        this.likeService = likeService;
-    }
+    private final LikeService likeService;
 
     @PostMapping("/{commentId}/likes")
     public ResponseEntity<CommentResponse> likeComment(@AuthenticationPrincipal Jwt jwt, @PathVariable  Long commentId) {

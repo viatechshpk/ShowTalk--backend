@@ -2,8 +2,8 @@
 
 Spring Boot REST API for discussing TV programs. This checkout includes
 authentication, program management, comments, likes, and basic admin user
-management. Polls, chat, Kafka, and WebSocket features are not implemented yet;
-the related dependencies in `pom.xml` are future work.
+management. Real-time comment updates are implemented using WebSocket. Polls are not
+implemented yet.
 
 ## What is implemented
 
@@ -17,7 +17,8 @@ the related dependencies in `pom.xml` are future work.
 - Paged comments with author details, like count, and `likedByMe`.
 - Comment deletion by the author or the program's moderator.
 - A like/unlike toggle for the authenticated user.
-- Admin-only paged user listing and promotion of users to moderator.
+- Admin-only paged user listing and promotion of users to moderator. 
+- Real-time comment creation, deletion, and like-count updates using WebSocket and STOMP.
 - PostgreSQL schema and seed data managed by Flyway, validation, CORS, service
   logging, and Swagger UI.
 
@@ -159,6 +160,50 @@ with the updated comment response for either action, including the new
 `likeCount` and `likedByMe` values. Repeated requests change state each time, so
 avoid automatic retries or duplicate submissions. Simultaneous toggles are not
 serialized by the application.
+
+## Real-time updates (WebSocket)
+
+The backend uses WebSocket with STOMP to deliver real-time comment updates to subscribed clients. Clients connect to the WebSocket endpoint and subscribe to the comment topic for a specific program.
+
+### WebSocket destination
+
+```text
+/topic/programs/{programId}/comments
+```
+
+### Supported events
+
+The backend currently publishes the following event types:
+
+| Event type | Description |
+|---|---|
+| `COMMENT_CREATED` | A new comment has been created. |
+| `COMMENT_DELETED` | A comment has been deleted. |
+| `LIKE_CHANGED` | A comment's like count has changed. |
+
+### Event structure
+
+All WebSocket notifications use a common event structure:
+
+```json
+{
+  "type": "COMMENT_CREATED",
+  "programId": 5,
+  "payload": {},
+  "timestamp": "2026-12-11T09:30:00Z"
+}
+```
+
+The payload depends on the event type:
+
+- COMMENT_CREATED: contains the created comment response. 
+- COMMENT_DELETED: contains the deleted comment ID. 
+- LIKE_CHANGED: contains the comment ID and updated like count.
+
+
+### Event publishing
+
+Event listeners use `@TransactionalEventListener` with `TransactionPhase.AFTER_COMMIT`.
 
 ## Errors
 
