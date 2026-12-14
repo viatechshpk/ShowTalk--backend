@@ -64,9 +64,7 @@ public class LikeService {
         return commentMapper.commentToCommentResponse(comment, countLikesPerComment(commentId),true);
     }
 
-    @Transactional(readOnly = true)
     public long countLikesPerComment(Long commentId) {
-
         Comment comment = commentRepository.findById(commentId).orElse(null);
 
         if(comment == null) {
