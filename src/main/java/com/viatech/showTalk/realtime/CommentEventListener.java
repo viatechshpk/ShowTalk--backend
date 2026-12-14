@@ -16,7 +16,6 @@ import java.util.Map;
 @Component
 @RequiredArgsConstructor
 public class CommentEventListener {
-                                                //Why you need this class when you can do convertAndSend directly in the service layer?
     // this class is used because convertAndSend need to be @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     // the events are published only after commit in db and rollback is possible
     private final SimpMessagingTemplate messaging;

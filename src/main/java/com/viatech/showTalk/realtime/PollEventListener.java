@@ -1,5 +1,6 @@
 package com.viatech.showTalk.realtime;
 
+import com.viatech.showTalk.realtime.events.PollVotedEvent;
 import com.viatech.showTalk.realtime.events.RealtimeEvent;
 import com.viatech.showTalk.realtime.events.PollClosedEvent;
 import com.viatech.showTalk.realtime.events.PollCreatedEvent;
@@ -26,6 +27,11 @@ public class PollEventListener {
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void handlePollClosed(PollClosedEvent e) {
         send("POLL_CLOSED", e.programId(), Map.of("pollId", e.pollId(), "closedAt", e.closedAt()));
+    }
+
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    public void handlePollVoted(PollVotedEvent e) {
+        send("POLL_VOTED", e.pollId(), e.poll());
     }
 
     private void send(String type, Long programId, Object payload) {

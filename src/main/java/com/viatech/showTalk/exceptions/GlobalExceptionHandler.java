@@ -21,7 +21,7 @@ import static com.viatech.showTalk.exceptions.ApiErrorBody.buildBody;
 @Slf4j
 public class GlobalExceptionHandler {
 
-    @ExceptionHandler(CommentNotFoundException.class)
+    @ExceptionHandler(PollNotFoundException.class)
     public ResponseEntity<Map<String, Object>> handlePollNotFound(
             PollNotFoundException exception, HttpServletRequest request) {
         HttpStatus status = HttpStatus.NOT_FOUND;
@@ -33,6 +33,30 @@ public class GlobalExceptionHandler {
     public ResponseEntity<Map<String, Object>> handleCommentNotFound(
             CommentNotFoundException exception, HttpServletRequest request) {
         HttpStatus status = HttpStatus.NOT_FOUND;
+        return ResponseEntity.status(status)
+                .body(buildBody(status, exception.getMessage(), request.getRequestURI()));
+    }
+
+    @ExceptionHandler(OptionNotFoundInPollException.class)
+    public ResponseEntity<Map<String, Object>> handleDuplicateUser(
+            OptionNotFoundInPollException exception, HttpServletRequest request) {
+        HttpStatus status = HttpStatus.BAD_REQUEST;
+        return ResponseEntity.status(status)
+                .body(buildBody(status, exception.getMessage(), request.getRequestURI()));
+    }
+
+    @ExceptionHandler(PollIsClosedException.class)
+    public ResponseEntity<Map<String, Object>> handleDuplicateUser(
+            PollIsClosedException exception, HttpServletRequest request) {
+        HttpStatus status = HttpStatus.CONFLICT;
+        return ResponseEntity.status(status)
+                .body(buildBody(status, exception.getMessage(), request.getRequestURI()));
+    }
+
+    @ExceptionHandler(UserAlreadyVotedInPollException.class)
+    public ResponseEntity<Map<String, Object>> handleDuplicateUser(
+            UserAlreadyVotedInPollException exception, HttpServletRequest request) {
+        HttpStatus status = HttpStatus.CONFLICT;
         return ResponseEntity.status(status)
                 .body(buildBody(status, exception.getMessage(), request.getRequestURI()));
     }

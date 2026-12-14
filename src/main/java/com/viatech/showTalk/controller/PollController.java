@@ -2,6 +2,7 @@ package com.viatech.showTalk.controller;
 
 import com.viatech.showTalk.DTO.PollRequest;
 import com.viatech.showTalk.DTO.PollResponse;
+import com.viatech.showTalk.DTO.VoteRequest;
 import com.viatech.showTalk.service.PollService;
 import jakarta.validation.Valid;
 import lombok.AllArgsConstructor;
@@ -48,5 +49,14 @@ public class PollController {
     public ResponseEntity<PollResponse> closePoll(@PathVariable Long pollId, @AuthenticationPrincipal Jwt jwt) {
         Long userId = jwt.getClaim("userId");
         return ResponseEntity.ok(pollService.closePoll(pollId, userId)); //Do patch mapping as you are modifying part of existing resource
+    }
+
+    @PostMapping("/polls/{pollId}/vote")
+    public ResponseEntity<PollResponse> closePoll(@PathVariable Long pollId,
+                                                  @Valid @RequestBody VoteRequest request,
+                                                  @AuthenticationPrincipal Jwt jwt) {
+        Long userId = jwt.getClaim("userId");
+        PollResponse response = pollService.voteOnPoll(pollId, userId, request);
+        return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 }
