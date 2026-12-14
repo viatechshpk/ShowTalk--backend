@@ -33,8 +33,8 @@ public class AuthChannelInterceptor implements ChannelInterceptor {
         if (command == null) return message;
 
         switch (command) {
-            case CONNECT -> handleConnect(accessor);   //And in our case there is no need to do the authentication of the user but will disccus again
-            case SEND -> handleSend();                //As we disscused dont need this as messages will via Rest
+            case CONNECT -> handleConnect(accessor);
+            case SEND -> handleSend();
             default -> {
                 // the rest are allowed for everyone
                 // SUBSCRIBE needs no handle for the moment

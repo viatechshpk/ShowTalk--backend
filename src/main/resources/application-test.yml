@@ -15,7 +15,4 @@ app:
       key-dir: ./target/test-jwt-keys
       generate-if-missing: true
   cors:
-    allowed-origins:
-      - http://localhost:*
-      - http://127.0.0.1:*
-      - https://dev-talkshow.via-tech.eu
+    allowed-origins: http://localhost:*,http://127.0.0.1:*,https://dev-talkshow.via-tech.eu

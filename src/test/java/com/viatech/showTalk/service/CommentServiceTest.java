@@ -3,7 +3,6 @@ package com.viatech.showTalk.service;
 
 import com.viatech.showTalk.DTO.CommentRequest;
 import com.viatech.showTalk.DTO.CommentResponse;
-import com.viatech.showTalk.DTO.LikeResponse;
 import com.viatech.showTalk.entites.*;
 import com.viatech.showTalk.exceptions.CommentNotFoundException;
 import com.viatech.showTalk.exceptions.ProgramIsNotLiveException;
@@ -53,6 +52,9 @@ public class CommentServiceTest {
 
     @InjectMocks
     CommentService commentService;
+
+    @InjectMocks
+    LikeService likeService;
 
     private Comment comment;
     private Program program;
@@ -352,7 +354,7 @@ public class CommentServiceTest {
                 .thenReturn(expectedResponse);
 
         Instant before = Instant.now();
-        CommentResponse response = commentService.likeComment(25L, 1L);
+        CommentResponse response = likeService.likeComment(25L, 1L);
         Instant after = Instant.now();
 
         assertEquals(expectedResponse, response);
@@ -400,7 +402,7 @@ public class CommentServiceTest {
         when(commentMapper.commentToCommentResponse(comment, 0L, false))
                 .thenReturn(expectedResponse);
 
-        CommentResponse response = commentService.likeComment(25L, 1L);
+        CommentResponse response = likeService.likeComment(25L, 1L);
 
         assertEquals(expectedResponse, response);
 
@@ -415,7 +417,7 @@ public class CommentServiceTest {
         when(commentRepository.findById(25L)).thenReturn(Optional.empty());
 
         assertThrows(CommentNotFoundException.class,
-                () -> commentService.likeComment(25L, 1L));
+                () -> likeService.likeComment(25L, 1L));
 
         verifyNoInteractions(userRepository, likeRepository, likeMapper);
     }
@@ -426,7 +428,7 @@ public class CommentServiceTest {
         when(userRepository.findById(1L)).thenReturn(Optional.empty());
 
         assertThrows(UserNotFoundException.class,
-                () -> commentService.likeComment(25L, 1L));
+                () -> likeService.likeComment(25L, 1L));
 
         verifyNoInteractions(likeRepository, likeMapper);
     }

@@ -85,8 +85,8 @@ public class SecurityConfig {
                                 "/api/auth/login",
                                 "/api/auth/register",
                                 "/v3/api-docs/**",
-                                "/swagger-ui/**"
-
+                                "/swagger-ui/**",
+                                "/ws/**"
                         ).permitAll()
                         .requestMatchers(HttpMethod.GET,
                                 "/api/programs",
