@@ -2,8 +2,7 @@
 
 Spring Boot REST API for discussing TV programs. This checkout includes
 authentication, program management, comments, likes, and basic admin user
-management. Real-time comment updates are implemented using WebSocket. Polls are not
-implemented yet.
+management. Real-time comment updates and polls are implemented using WebSocket.
 
 ## What is implemented
 
@@ -19,6 +18,9 @@ implemented yet.
 - A like/unlike toggle for the authenticated user.
 - Admin-only paged user listing and promotion of users to moderator. 
 - Real-time comment creation, deletion, and like-count updates using WebSocket and STOMP.
+- Polls on live programs: moderators create polls with 2-4 options. Polls close manually by the program's moderator or automatically when `closesAt`
+  passes (checked every 30 seconds).
+- Real-time poll creation and close events over WebSocket.
 - PostgreSQL schema and seed data managed by Flyway, validation, CORS, service
   logging, and Swagger UI.
 
@@ -53,11 +55,12 @@ The API runs at `http://localhost:8080`; PostgreSQL listens on `5432` and uses
 the `showtalk` database. Local JWT keys are generated in `.local-keys` if they
 are missing.
 
-Flyway applies `V1__init.sql`, `V2__seed_data.sql`, and `V3__create_admin.sql`
+Flyway applies `V1__init.sql`, `V2__seed_data.sql`, `V3__create_admin.sql` and `V4__create_poll.sql`
 to a fresh database. V2 seeds a moderator, two viewers, three programs,
 comments, and likes. Program times are relative to when the migration runs and
 are not refreshed on later starts. V3 seeds an admin with a fixed demo
-credential; do not use that bootstrap credential for a shared deployment.
+credential; do not use that bootstrap credential for a shared deployment. 
+V4 creates the poll, option, and vote tables and seeds one demo poll on the first live program.
 Do not edit migrations already applied to a database; use a new versioned
 migration for later changes.
 
@@ -107,22 +110,25 @@ get moderator access to program endpoints.
 ## API routes
 
 
-| Method | Path | Access | Current result |
-|---|---|---|---|
-| `POST` | `/api/auth/register` | Public | `200`, token and user |
-| `POST` | `/api/auth/login` | Public | `200`, token and user |
-| `GET` | `/api/users/me` | Authenticated | `200`, current user |
-| `GET` | `/api/admin/users` | ADMIN | `200`, paged user DTOs |
-| `PUT` | `/api/admin/users/{id}/moderator` | ADMIN | `200`, promoted user DTO |
-| `GET` | `/api/programs` | Public | `200`, paged programs; optional status |
-| `GET` | `/api/programs/{id}` | Public | `200`, program |
-| `POST` | `/api/programs` | MODERATOR | `201`, created program |
-| `PUT` | `/api/programs/{id}` | Owning MODERATOR | `200`, updated program |
-| `DELETE` | `/api/programs/{id}` | Owning MODERATOR | `204` |
-| `POST` | `/api/programs/{programId}/comments` | Authenticated; program LIVE | `201`, created comment |
-| `GET` | `/api/programs/{programId}/comments` | Public or authenticated | `200`, paged comments |
-| `DELETE` | `/api/programs/{programId}/comments/{commentId}` | Author or owning MODERATOR | `204` |
-| `POST` | `/api/comments/{commentId}/likes` | Authenticated | `201`, comment response for both toggle directions |
+| Method   | Path | Access | Current result                                     |
+|----------|---|---|----------------------------------------------------|
+| `POST`   | `/api/auth/register` | Public | `200`, token and user                              |
+| `POST`   | `/api/auth/login` | Public | `200`, token and user                              |
+| `GET`    | `/api/users/me` | Authenticated | `200`, current user                                |
+| `GET`    | `/api/admin/users` | ADMIN | `200`, paged user DTOs                             |
+| `PUT`    | `/api/admin/users/{id}/moderator` | ADMIN | `200`, promoted user DTO                           |
+| `GET`    | `/api/programs` | Public | `200`, paged programs; optional status             |
+| `GET`    | `/api/programs/{id}` | Public | `200`, program                                     |
+| `POST`   | `/api/programs` | MODERATOR | `201`, created program                             |
+| `PUT`    | `/api/programs/{id}` | Owning MODERATOR | `200`, updated program                             |
+| `DELETE` | `/api/programs/{id}` | Owning MODERATOR | `204`                                              |
+| `POST`   | `/api/programs/{programId}/comments` | Authenticated; program LIVE | `201`, created comment                             |
+| `GET`    | `/api/programs/{programId}/comments` | Public or authenticated | `200`, paged comments                              |
+| `DELETE` | `/api/programs/{programId}/comments/{commentId}` | Author or owning MODERATOR | `204`                                              |
+| `POST`   | `/api/comments/{commentId}/likes` | Authenticated | `201`, comment response for both toggle directions |
+| `POST`   | `/api/programs/{programId}/polls` | Owning MODERATOR | `201`, created poll                                |
+| `GET`    | `/api/programs/{programId}/polls` | Public | `200`, all polls                                   |
+| `PATCH`  | `/api/polls/{pollId}/close` | Owning MODERATOR | `201`, updated poll                                |
 
 ```http
 GET /api/programs?status=LIVE&page=0&size=20&sort=startTime,asc
@@ -169,6 +175,7 @@ The backend uses WebSocket with STOMP to deliver real-time comment updates to su
 
 ```text
 /topic/programs/{programId}/comments
+/topic/programs/{programId}/polls
 ```
 
 ### Supported events
@@ -180,6 +187,8 @@ The backend currently publishes the following event types:
 | `COMMENT_CREATED` | A new comment has been created. |
 | `COMMENT_DELETED` | A comment has been deleted. |
 | `LIKE_CHANGED` | A comment's like count has changed. |
+| `POLL_CREATED` | A poll was created. Topic: `/polls`. |
+| `POLL_CLOSED` | A poll was closed, manually or automatically. Topic: `/polls`. |
 
 ### Event structure
 
@@ -190,7 +199,7 @@ All WebSocket notifications use a common event structure:
   "type": "COMMENT_CREATED",
   "programId": 5,
   "payload": {},
-  "timestamp": "2026-12-11T09:30:00Z"
+  "sentAt": "2026-12-11T09:30:00Z"
 }
 ```
 
@@ -204,6 +213,19 @@ The payload depends on the event type:
 ### Event publishing
 
 Event listeners use `@TransactionalEventListener` with `TransactionPhase.AFTER_COMMIT`.
+
+## Polls
+
+Create a poll on a live program with `POST /api/programs/{programId}/polls`
+(owning MODERATOR).
+Options must be between 2 and 4; fewer or more returns `400`. A program that is not
+live returns `409`. Options are stored in the order sent.
+
+`GET /api/programs/{programId}/polls` returns all polls of a program, oldest
+first. Each option has `voteCount`, `percentage`, and `votedByMe`. Percentages add up to 100 when there is at least one vote.
+
+`PUT /api/polls/{pollId}/close` closes a poll manually. Polls with `closesAt` in the past are closed automatically by a
+scheduled job that runs every 30 seconds. 
 
 ## Errors
 

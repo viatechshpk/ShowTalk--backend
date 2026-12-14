@@ -61,8 +61,10 @@ public class PollService {
         User creator = userRepository.findById(userId)
                 .orElseThrow(() -> new UserNotFoundException("You need to login first"));
 
-        if (!programRepository.existsByIdAndModerator_Id(programId, userId)) {
-            throw new AccessDeniedException("Only the program's moderator can create polls");
+        if (creator.getRole() != Role.ADMIN) {
+            if (!programRepository.existsByIdAndModerator_Id(programId, userId)) {
+                throw new AccessDeniedException("Only the program's moderator can create polls");
+            }
         }
 
         if (program.getStatus() != Status.LIVE) {
@@ -99,12 +101,14 @@ public class PollService {
         Poll poll = pollRepository.findById(pollId)
                 .orElseThrow(() -> new PollNotFoundException("Poll not found"));
 
-        userRepository.findById(userId)
+        User creator = userRepository.findById(userId)
                 .orElseThrow(() -> new UserNotFoundException("You need to login first"));
 
         Long programId = poll.getProgram().getId();
-        if (!programRepository.existsByIdAndModerator_Id(programId, userId)) {
-            throw new AccessDeniedException("Only the program's moderator can close polls");
+        if (creator.getRole() != Role.ADMIN) {
+            if (!programRepository.existsByIdAndModerator_Id(programId, userId)) {
+                throw new AccessDeniedException("Only the program's moderator can close polls");
+            }
         }
 
         // update closedAt row in db table
@@ -119,69 +123,59 @@ public class PollService {
         Poll updatedPoll = pollRepository.findById(pollId)
                 .orElseThrow(() -> new PollNotFoundException("Poll not found"));
 
-        // send the closed poll?
-        // or you can show only live polls in front
+        // send the closed poll
         return buildResponse(updatedPoll, userId);
     }
 
-
     //Can you simplified it or change the logic a bit maybe put like a count for PollOption or or maybe another object Like a PollResponse and you could do
     //polloption.get count or response
+
+    // Counts come from one aggregate query, not one query per option. -> is a requirement, that's why i didn't put like count in PollOption entity
+    // as for PollResponse, i am building it here and populating with like count and other data (pct, votedByMe)
+
+    // i simplified the loops, used stream
     private PollResponse buildResponse(Poll poll, Long userId) {
         // count votes for each option from db votes table with query
-        List<Object[]> rows = voteRepository.countByOption(poll.getId());
         Map<Long, Long> countsByOption = new HashMap<>();
-        for (int j = 0; j < rows.size(); j++) {
-            Object[] row = rows.get(j);
-            Long optionId = (Long) row[0];
-            Long count = (Long) row[1];
-            countsByOption.put(optionId, count);
+
+        for (Object[] row : voteRepository.countByOption(poll.getId())) {
+            // select v.option.id, count(v)
+            countsByOption.put((Long) row[0], (Long) row[1]);
         }
 
         // check what option this user has voted from db table with query
         Long myOption = voteRepository.findOptionIdByPollAndUser(poll.getId(), userId);
-        boolean votedByMe = myOption != null;   //why is this used?
+
+        // vote counts for poll
+        long total = countsByOption.values().stream().mapToLong(Long::longValue).sum();
 
         List<PollOption> options = poll.getOptions();
-        // vote counts for each option
-        long[] counts = new long[options.size()];
-        // total votes
-        long total = 0;
+        List<PollOptionResponse> optionResponses = new ArrayList<>();
+        int sum = 0;
 
         for (int i = 0; i < options.size(); i++) {
             PollOption option = options.get(i);
-            Long count = countsByOption.get(option.getId());
-            if (count == null) {
-                counts[i] = 0L;      // no votes
-            } else {
-                counts[i] = count;
-            }
-            total += counts[i];
-        }
+            long count = countsByOption.getOrDefault(option.getId(), 0L);
 
-        // turn the vote counts into percentages
-        int[] pct = new int[options.size()];
-        if (total > 0) {
-            int sum = 0;
-            // percentage rounded
-            for (int i = 0; i < counts.length - 1; i++) {
-                pct[i] = (int) Math.round(100.0 * counts[i] / total);
-                sum += pct[i];
+            // turn the vote counts into percentages
+            int pct;
+            if (total == 0) {
+                pct = 0;
+            } else if (i == options.size() - 1) {
+                pct = 100 - sum;
+            } else {
+                // percentage rounded
+                pct = (int) Math.round(100.0 * count / total);
             }
             // last option gets what's left so the sum is always 100%
             // no errors because of rounding
-            pct[counts.length - 1] = 100 - sum;
-        }
+            sum += pct;
 
-        // build the poll options responses
-        List<PollOptionResponse> optionResponses = new ArrayList<>();
-        for (int i = 0; i < options.size(); i++) {
             // put true only when the user has voted that option
-            PollOption option = options.get(i);
-            boolean optionVotedByMe = option.getId().equals(myOption);
-            optionResponses.add(pollMapper.optionToOptionResponse(options.get(i), counts[i], pct[i], optionVotedByMe));
+            boolean votedByMe = option.getId().equals(myOption);
+            // build the poll options responses
+            optionResponses.add(pollMapper.optionToOptionResponse(option, count, pct, votedByMe));
         }
-
         // build the full poll response
         return pollMapper.pollToPollResponse(poll, optionResponses);
     }
