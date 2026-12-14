@@ -38,7 +38,7 @@ public class PollController {
         if (jwt != null) {
             userId = jwt.getClaim("userId");
         }else{
-            userId = -1L; // anonymous
+            userId = -1L; // anonymous    //return null not -1
         }
         return ResponseEntity.ok(pollService.getPolls(programId, userId));
     }
@@ -48,6 +48,6 @@ public class PollController {
     @PreAuthorize("hasAnyAuthority('SCOPE_ROLE_MODERATOR', 'SCOPE_ROLE_ADMIN')")
     public ResponseEntity<PollResponse> closePoll(@PathVariable Long pollId, @AuthenticationPrincipal Jwt jwt) {
         Long userId = jwt.getClaim("userId");
-        return ResponseEntity.ok(pollService.closePoll(pollId, userId));
+        return ResponseEntity.ok(pollService.closePoll(pollId, userId));   //Do patch mapping as you are modifying part of existing resource
     }
 }

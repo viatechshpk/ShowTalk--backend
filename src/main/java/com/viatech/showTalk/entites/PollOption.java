@@ -16,13 +16,13 @@ public class PollOption {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "poll_id", nullable = false)
-    private Poll poll;
-
     @Column(nullable = false, length = 100)
     private String text;
 
     @Column(nullable = false)
     private int position;
+
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)       //this do get put at the bottom for easier to look for
+    @JoinColumn(name = "poll_id", nullable = false)
+    private Poll poll;
 }

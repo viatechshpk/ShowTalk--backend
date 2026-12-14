@@ -124,6 +124,9 @@ public class PollService {
         return buildResponse(updatedPoll, userId);
     }
 
+
+    //Can you simplified it or change the logic a bit maybe put like a count for PollOption or or maybe another object Like a PollResponse and you could do
+    //polloption.get count or response
     private PollResponse buildResponse(Poll poll, Long userId) {
         // count votes for each option from db votes table with query
         List<Object[]> rows = voteRepository.countByOption(poll.getId());
@@ -137,7 +140,7 @@ public class PollService {
 
         // check what option this user has voted from db table with query
         Long myOption = voteRepository.findOptionIdByPollAndUser(poll.getId(), userId);
-        boolean votedByMe = myOption != null;
+        boolean votedByMe = myOption != null;   //why is this used?
 
         List<PollOption> options = poll.getOptions();
         // vote counts for each option
