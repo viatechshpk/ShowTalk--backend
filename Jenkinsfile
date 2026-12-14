@@ -7,8 +7,9 @@ pipeline {
     }
 
     environment {
-        APP_DIR  = '/srv/showtalk'   // fixed folder, so .env and .local-keys survive between builds
+        APP_DIR  = '/srv/showtalk'
         APP_PORT = '8180'
+        CORS_ALLOWED_ORIGINS = 'http://localhost:[*],http://127.0.0.1:[*],https://dev-talkshow.via-tech.eu'
     }
 
     stages {
