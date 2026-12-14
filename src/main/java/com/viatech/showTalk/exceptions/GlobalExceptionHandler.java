@@ -22,6 +22,14 @@ import static com.viatech.showTalk.exceptions.ApiErrorBody.buildBody;
 public class GlobalExceptionHandler {
 
     @ExceptionHandler(CommentNotFoundException.class)
+    public ResponseEntity<Map<String, Object>> handlePollNotFound(
+            PollNotFoundException exception, HttpServletRequest request) {
+        HttpStatus status = HttpStatus.NOT_FOUND;
+        return ResponseEntity.status(status)
+                .body(buildBody(status, exception.getMessage(), request.getRequestURI()));
+    }
+
+    @ExceptionHandler(CommentNotFoundException.class)
     public ResponseEntity<Map<String, Object>> handleCommentNotFound(
             CommentNotFoundException exception, HttpServletRequest request) {
         HttpStatus status = HttpStatus.NOT_FOUND;

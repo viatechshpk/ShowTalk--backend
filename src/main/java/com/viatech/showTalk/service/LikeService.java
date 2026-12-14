@@ -65,7 +65,6 @@ public class LikeService {
     }
 
     public long countLikesPerComment(Long commentId) {
-
         Comment comment = commentRepository.findById(commentId).orElse(null);
 
         if(comment == null) {

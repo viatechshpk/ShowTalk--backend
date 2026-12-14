@@ -5,12 +5,12 @@ import com.viatech.showTalk.DTO.CommentResponse;
 import com.viatech.showTalk.entites.*;
 import com.viatech.showTalk.exceptions.*;
 import com.viatech.showTalk.repositories.CommentRepository;
-import com.viatech.showTalk.repositories.LikeRepository;
 import com.viatech.showTalk.repositories.ProgramRepository;
 import com.viatech.showTalk.repositories.UserRepository;
 import com.viatech.showTalk.utils.mapper.CommentMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.transaction.annotation.Transactional;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
@@ -31,7 +31,6 @@ public class CommentService {
     private final UserRepository userRepository;
     private final CommentMapper commentMapper;
     private final ApplicationEventPublisher publisher;
-
 
     @Transactional
     public CommentResponse postComment(CommentRequest request, Long userId, Long programId) {
@@ -68,11 +67,14 @@ public class CommentService {
             throw new ProgramNotFoundException("Program not found");
         }
 
+        // Native queries use a fixed SQL ordering; strip request sorting so Hibernate
+        // does not append Java property names such as "createdAt" to the SQL.
+        Pageable page = PageRequest.of(pageable.getPageNumber(), pageable.getPageSize());
         if(userId == -1L) {
-            return commentRepository.findCommentsWithLikeCount(programId,pageable);
+            return commentRepository.findCommentsWithLikeCount(programId,page);
         }
 
-        return commentRepository.findAllByAuthorWithLikeCount(programId,userId,pageable);
+        return commentRepository.findAllByAuthorWithLikeCount(programId,userId,page);
     }
 
     @Transactional
