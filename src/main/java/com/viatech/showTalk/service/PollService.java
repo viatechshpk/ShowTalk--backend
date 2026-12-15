@@ -58,6 +58,10 @@ public class PollService {
         Program program = programRepository.findById(programId)
                 .orElseThrow(() -> new ProgramNotFoundException("Program not found"));
 
+        if (program.getStatus() != Status.LIVE) {
+            throw new ProgramIsNotLiveException("This program is not live");
+        }
+
         User creator = userRepository.findById(userId)
                 .orElseThrow(() -> new UserNotFoundException("You need to login first"));
 
@@ -65,10 +69,6 @@ public class PollService {
             if (!programRepository.existsByIdAndModerator_Id(programId, userId)) {
                 throw new AccessDeniedException("Only the program's moderator can create polls");
             }
-        }
-
-        if (program.getStatus() != Status.LIVE) {
-            throw new ProgramIsNotLiveException("This program is not live");
         }
 
         // create this poll in poll table
@@ -91,7 +91,11 @@ public class PollService {
         pollRepository.save(poll);
 
         // send a response with 0 votes
-        PollResponse response = buildResponse(poll, userId);
+        List<PollOptionResponse> optionResponses = new ArrayList<>();
+        for (PollOption option : poll.getOptions()) {
+            optionResponses.add(pollMapper.optionToOptionResponse(option, 0L, 0, false));
+        }
+        PollResponse response = pollMapper.pollToPollResponse(poll, optionResponses);
         publisher.publishEvent(new PollCreatedEvent(programId, response));
         return response;
     }

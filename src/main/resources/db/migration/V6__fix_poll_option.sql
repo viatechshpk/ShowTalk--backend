@@ -1,0 +1,1 @@
+ALTER TABLE poll_option ALTER COLUMN position TYPE INTEGER;
