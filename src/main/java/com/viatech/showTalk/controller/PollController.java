@@ -52,7 +52,7 @@ public class PollController {
     }
 
     @PostMapping("/polls/{pollId}/vote")
-    public ResponseEntity<PollResponse> closePoll(@PathVariable Long pollId,
+    public ResponseEntity<PollResponse> votePoll(@PathVariable Long pollId,
                                                   @Valid @RequestBody VoteRequest request,
                                                   @AuthenticationPrincipal Jwt jwt) {
         Long userId = jwt.getClaim("userId");
