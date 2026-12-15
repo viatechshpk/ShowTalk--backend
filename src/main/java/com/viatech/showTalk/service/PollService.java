@@ -3,14 +3,13 @@ package com.viatech.showTalk.service;
 import com.viatech.showTalk.DTO.PollOptionResponse;
 import com.viatech.showTalk.DTO.PollRequest;
 import com.viatech.showTalk.DTO.PollResponse;
+import com.viatech.showTalk.DTO.VoteRequest;
 import com.viatech.showTalk.entites.*;
 import com.viatech.showTalk.exceptions.*;
 import com.viatech.showTalk.realtime.events.PollClosedEvent;
 import com.viatech.showTalk.realtime.events.PollCreatedEvent;
-import com.viatech.showTalk.repositories.PollRepository;
-import com.viatech.showTalk.repositories.ProgramRepository;
-import com.viatech.showTalk.repositories.UserRepository;
-import com.viatech.showTalk.repositories.VoteRepository;
+import com.viatech.showTalk.realtime.events.PollVotedEvent;
+import com.viatech.showTalk.repositories.*;
 import com.viatech.showTalk.utils.mapper.PollMapper;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -36,6 +35,7 @@ public class PollService {
     private final UserRepository userRepository;
     private final PollMapper pollMapper;
     private final VoteRepository voteRepository;
+    private final PollOptionRepository pollOptionRepository;
         
     @Transactional(readOnly = true)
     public List<PollResponse> getPolls(Long programId, Long userId) {
@@ -127,8 +127,38 @@ public class PollService {
         return buildResponse(updatedPoll, userId);
     }
 
-    //Can you simplified it or change the logic a bit maybe put like a count for PollOption or or maybe another object Like a PollResponse and you could do
-    //polloption.get count or response
+    @Transactional
+    public PollResponse voteOnPoll(Long pollId, Long userId, @Valid VoteRequest request) {
+        Poll poll = pollRepository.findById(pollId)
+                .orElseThrow(() -> new PollNotFoundException("Poll not found"));
+
+        User creator = userRepository.findById(userId)
+                .orElseThrow(() -> new UserNotFoundException("You need to login first"));
+
+        if (poll.getClosedAt() != null) {
+            throw new PollIsClosedException("This poll is closed");
+        }
+
+        PollOption option = pollOptionRepository
+                .findByIdAndPollId(request.optionId(), pollId)
+                .orElseThrow(() -> new OptionNotFoundInPollException("Option not found in this poll"));
+
+        if (voteRepository.existsByPollIdAndUserId(pollId, userId)) {
+            throw new UserAlreadyVotedInPollException("You have already voted in this poll");
+        }
+
+        // create this vote in vote table
+        Vote vote = new Vote();
+        vote.setPoll(poll);
+        vote.setOption(option);
+        vote.setUser(creator);
+        vote.setCreatedAt(Instant.now());
+        voteRepository.save(vote);
+
+        PollResponse response = buildResponse(poll, userId);
+        publisher.publishEvent(new PollVotedEvent(pollId, response));
+        return response;
+    }
 
     // Counts come from one aggregate query, not one query per option. -> is a requirement, that's why i didn't put like count in PollOption entity
     // as for PollResponse, i am building it here and populating with like count and other data (pct, votedByMe)
@@ -179,4 +209,5 @@ public class PollService {
         // build the full poll response
         return pollMapper.pollToPollResponse(poll, optionResponses);
     }
+
 }

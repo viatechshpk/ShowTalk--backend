@@ -4,5 +4,5 @@ import java.time.Instant;
 import java.util.List;
 
 public record PollResponse(Long id, Long programId, String question,
-                           Instant closesAt, Instant closedAt, boolean closed,
+                           Instant closesAt, Instant closedAt,
                            List<PollOptionResponse> options) {}

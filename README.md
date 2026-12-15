@@ -167,6 +167,20 @@ with the updated comment response for either action, including the new
 avoid automatic retries or duplicate submissions. Simultaneous toggles are not
 serialized by the application.
 
+### Polls
+
+Create a poll on a live program with `POST /api/programs/{programId}/polls`
+(owning MODERATOR).
+Options must be between 2 and 4; fewer or more returns `400`. A program that is not
+live returns `409`. Options are stored in the order sent.
+
+`GET /api/programs/{programId}/polls` returns all polls of a program, oldest
+first. Each option has `voteCount`, `percentage`, and `votedByMe`. Percentages add up to 100 when there is at least one vote.
+
+`PUT /api/polls/{pollId}/close` closes a poll manually. Polls with `closesAt` in the past are closed automatically by a
+scheduled job that runs every 30 seconds.
+
+
 ## Real-time updates (WebSocket)
 
 The backend uses WebSocket with STOMP to deliver real-time comment updates to subscribed clients. Clients connect to the WebSocket endpoint and subscribe to the comment topic for a specific program.
@@ -213,19 +227,6 @@ The payload depends on the event type:
 ### Event publishing
 
 Event listeners use `@TransactionalEventListener` with `TransactionPhase.AFTER_COMMIT`.
-
-## Polls
-
-Create a poll on a live program with `POST /api/programs/{programId}/polls`
-(owning MODERATOR).
-Options must be between 2 and 4; fewer or more returns `400`. A program that is not
-live returns `409`. Options are stored in the order sent.
-
-`GET /api/programs/{programId}/polls` returns all polls of a program, oldest
-first. Each option has `voteCount`, `percentage`, and `votedByMe`. Percentages add up to 100 when there is at least one vote.
-
-`PUT /api/polls/{pollId}/close` closes a poll manually. Polls with `closesAt` in the past are closed automatically by a
-scheduled job that runs every 30 seconds. 
 
 ## Errors
 
