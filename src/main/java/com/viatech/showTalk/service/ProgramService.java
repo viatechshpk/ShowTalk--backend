@@ -46,7 +46,6 @@ public class ProgramService {
     @Transactional
     public ProgramResponse createProgram(ProgramRequest request , Long moderatorId)  {
 
-
         if (!request.endTime().isAfter(request.startTime())) {
             throw new IllegalArgumentException(
                     "End time must be after start time"

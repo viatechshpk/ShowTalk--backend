@@ -25,6 +25,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.security.access.AccessDeniedException;
 
 import java.time.Instant;
 import java.util.List;
@@ -111,7 +112,7 @@ public class ProgramServiceTest {
         when(programRepository.existsByTitle(programRequest.title()))
                 .thenReturn(false);
 
-        when(userRepository.findByIdAndRole(1L, Role.MODERATOR))
+        when(userRepository.findByIdAndRoleIn(eq(1L), anyList()))
                 .thenReturn(Optional.of(moderator));
 
         when(mapper.programToResponse(any(Program.class)))
@@ -122,20 +123,13 @@ public class ProgramServiceTest {
 
         assertEquals(expectedProgram, response);
 
-        // Capture the actual object passed to save().
-        ArgumentCaptor<Program> captor =
-                ArgumentCaptor.forClass(Program.class);
-
+        ArgumentCaptor<Program> captor = ArgumentCaptor.forClass(Program.class);
         verify(programRepository).save(captor.capture());
-
         Program savedProgram = captor.getValue();
 
         assertEquals(programRequest.title(), savedProgram.getTitle());
         assertEquals(programRequest.category(), savedProgram.getCategory());
-        assertEquals(
-                programRequest.description(),
-                savedProgram.getDescription()
-        );
+        assertEquals(programRequest.description(), savedProgram.getDescription());
         assertEquals(programRequest.imageUrl(), savedProgram.getImageUrl());
         assertEquals(startTime, savedProgram.getStartTime());
         assertEquals(endTime, savedProgram.getEndTime());
@@ -163,7 +157,7 @@ public class ProgramServiceTest {
         when(programRepository.existsByTitle(programRequest.title()))
                 .thenReturn(false);
 
-        when(userRepository.findByIdAndRole(1L, Role.MODERATOR))
+        when(userRepository.findByIdAndRoleIn(eq(1L), anyList()))
                 .thenReturn(Optional.empty());
 
         assertThrows(
@@ -416,8 +410,8 @@ public class ProgramServiceTest {
         when(programRepository.findById(10L))
                 .thenReturn(Optional.of(program));
 
-        when(programRepository.existsByIdAndModerator_Id(10L, 1L))
-                .thenReturn(true);
+        when(userRepository.findByIdAndRoleIn(eq(1L), anyList()))
+                .thenReturn(Optional.of(moderator));
 
         when(programRepository.existsByTitleAndIdNot(
                 updateRequest.title(), 10L
@@ -450,8 +444,8 @@ public class ProgramServiceTest {
         when(programRepository.findById(10L))
                 .thenReturn(Optional.of(program));
 
-        when(programRepository.existsByIdAndModerator_Id(10L, 1L))
-                .thenReturn(true);
+        when(userRepository.findByIdAndRoleIn(eq(1L), anyList()))
+                .thenReturn(Optional.of(moderator));
 
         when(programRepository.existsByTitleAndIdNot(
                 programRequest.title(), 10L
@@ -495,11 +489,8 @@ public class ProgramServiceTest {
         when(programRepository.findById(10L))
                 .thenReturn(Optional.of(program));
 
-        when(programRepository.existsByIdAndModerator_Id(10L, 2L))
-                .thenReturn(false);
-
         assertThrows(
-                ProgramNotFoundException.class,
+                AccessDeniedException.class,
                 () -> programService.updateProgram(
                         10L, programRequest, 2L
                 )
@@ -514,8 +505,8 @@ public class ProgramServiceTest {
         when(programRepository.findById(10L))
                 .thenReturn(Optional.of(program));
 
-        when(programRepository.existsByIdAndModerator_Id(10L, 1L))
-                .thenReturn(true);
+        when(userRepository.findByIdAndRoleIn(eq(1L), anyList()))
+                .thenReturn(Optional.of(moderator));
 
         when(programRepository.existsByTitleAndIdNot(
                 programRequest.title(), 10L
@@ -546,8 +537,8 @@ public class ProgramServiceTest {
         when(programRepository.findById(10L))
                 .thenReturn(Optional.of(program));
 
-        when(programRepository.existsByIdAndModerator_Id(10L, 1L))
-                .thenReturn(true);
+        when(userRepository.findByIdAndRoleIn(eq(1L), anyList()))
+                .thenReturn(Optional.of(moderator));
 
         assertThrows(
                 IllegalArgumentException.class,
@@ -574,8 +565,8 @@ public class ProgramServiceTest {
         when(programRepository.findById(10L))
                 .thenReturn(Optional.of(program));
 
-        when(programRepository.existsByIdAndModerator_Id(10L, 1L))
-                .thenReturn(true);
+        when(userRepository.findByIdAndRoleIn(eq(1L), anyList()))
+                .thenReturn(Optional.of(moderator));
 
         assertThrows(
                 IllegalArgumentException.class,
@@ -595,8 +586,8 @@ public class ProgramServiceTest {
         when(programRepository.findById(10L))
                 .thenReturn(Optional.of(program));
 
-        when(programRepository.existsByIdAndModerator_Id(10L, 1L))
-                .thenReturn(true);
+        when(userRepository.findByIdAndRoleIn(eq(1L), anyList()))
+                .thenReturn(Optional.of(moderator));
 
         programService.deleteProgram(10L, 1L);
 
@@ -621,11 +612,8 @@ public class ProgramServiceTest {
         when(programRepository.findById(10L))
                 .thenReturn(Optional.of(program));
 
-        when(programRepository.existsByIdAndModerator_Id(10L, 2L))
-                .thenReturn(false);
-
         assertThrows(
-                ProgramNotFoundException.class,
+                AccessDeniedException.class,
                 () -> programService.deleteProgram(10L, 2L)
         );
 

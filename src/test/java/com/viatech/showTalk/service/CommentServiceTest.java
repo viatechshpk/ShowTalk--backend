@@ -8,6 +8,9 @@ import com.viatech.showTalk.exceptions.CommentNotFoundException;
 import com.viatech.showTalk.exceptions.ProgramIsNotLiveException;
 import com.viatech.showTalk.exceptions.ProgramNotFoundException;
 import com.viatech.showTalk.exceptions.UserNotFoundException;
+import com.viatech.showTalk.realtime.events.CommentCreatedEvent;
+import com.viatech.showTalk.realtime.events.CommentDeletedEvent;
+import com.viatech.showTalk.realtime.events.LikeChangedEvent;
 import com.viatech.showTalk.repositories.CommentRepository;
 import com.viatech.showTalk.repositories.LikeRepository;
 import com.viatech.showTalk.repositories.ProgramRepository;
@@ -21,6 +24,7 @@ import org.mockito.InjectMocks;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
@@ -49,6 +53,8 @@ public class CommentServiceTest {
     LikeRepository likeRepository;
     @Mock
     LikeMapper likeMapper;
+    @Mock
+    ApplicationEventPublisher publisher;
 
     @InjectMocks
     CommentService commentService;
@@ -117,7 +123,6 @@ public class CommentServiceTest {
         comment.setCreatedAt(now);
 
         pageable= PageRequest.of(0, 10);
-
     }
 
     // POST COMMENT
@@ -148,6 +153,7 @@ public class CommentServiceTest {
         assertFalse(saved.getCreatedAt().isBefore(before));
         assertFalse(saved.getCreatedAt().isAfter(after));
         verify(commentMapper).commentToCommentResponse(saved, 0L,false);
+        verify(publisher).publishEvent(any(CommentCreatedEvent.class));
     }
 
     @Test
@@ -157,7 +163,7 @@ public class CommentServiceTest {
         assertThrows(ProgramNotFoundException.class,
                 () -> commentService.postComment(request, 1L, 10L));
 
-        verifyNoInteractions(userRepository, commentRepository, commentMapper);
+        verifyNoInteractions(userRepository, commentRepository, commentMapper, publisher);
     }
 
     @Test
@@ -169,7 +175,7 @@ public class CommentServiceTest {
         assertThrows(ProgramIsNotLiveException.class,
                 () -> commentService.postComment(request, 1L, 10L));
 
-        verifyNoInteractions(userRepository, commentRepository, commentMapper);
+        verifyNoInteractions(userRepository, commentRepository, commentMapper, publisher);
     }
 
     @Test
@@ -181,7 +187,7 @@ public class CommentServiceTest {
         assertThrows(ProgramIsNotLiveException.class,
                 () -> commentService.postComment(request, 1L, 10L));
 
-        verifyNoInteractions(userRepository, commentRepository, commentMapper);
+        verifyNoInteractions(userRepository, commentRepository, commentMapper, publisher);
     }
 
     @Test
@@ -192,7 +198,7 @@ public class CommentServiceTest {
         assertThrows(UserNotFoundException.class,
                 () -> commentService.postComment(request, 1L, 10L));
 
-        verifyNoInteractions(commentRepository, commentMapper);
+        verifyNoInteractions(commentRepository, commentMapper, publisher);
     }
 
     // GET COMMENTS
@@ -246,6 +252,7 @@ public class CommentServiceTest {
         commentService.deleteComment(25L, 10L, 1L);
 
         verify(commentRepository).deleteById(25L);
+        verify(publisher).publishEvent(any(CommentDeletedEvent.class));
     }
 
     @Test
@@ -259,6 +266,7 @@ public class CommentServiceTest {
 
         verify(commentRepository).deleteById(25L);
         verify(programRepository).existsByIdAndModerator_Id(10L, 2L);
+        verify(publisher).publishEvent(any(CommentDeletedEvent.class));
     }
 
     @Test
@@ -276,6 +284,7 @@ public class CommentServiceTest {
                 () -> commentService.deleteComment(25L, 10L, 3L));
 
         verify(commentRepository, never()).deleteById(anyLong());
+        verifyNoInteractions(publisher);
     }
 
     @Test
@@ -292,6 +301,7 @@ public class CommentServiceTest {
                 () -> commentService.deleteComment(25L, 10L, 3L));
 
         verify(commentRepository, never()).deleteById(anyLong());
+        verifyNoInteractions(publisher);
     }
 
     @Test
@@ -301,7 +311,7 @@ public class CommentServiceTest {
         assertThrows(ProgramNotFoundException.class,
                 () -> commentService.deleteComment(25L, 10L, 1L));
 
-        verifyNoInteractions(userRepository, commentRepository);
+        verifyNoInteractions(userRepository, commentRepository, publisher);
     }
 
     @Test
@@ -312,7 +322,7 @@ public class CommentServiceTest {
         assertThrows(UserNotFoundException.class,
                 () -> commentService.deleteComment(25L, 10L, 1L));
 
-        verifyNoInteractions(commentRepository);
+        verifyNoInteractions(commentRepository, publisher);
     }
 
     @Test
@@ -325,6 +335,7 @@ public class CommentServiceTest {
                 () -> commentService.deleteComment(25L, 10L, 1L));
 
         verify(commentRepository, never()).deleteById(anyLong());
+        verifyNoInteractions(publisher);
     }
 
     @Test
@@ -370,10 +381,10 @@ public class CommentServiceTest {
         assertFalse(saved.getCreatedAt().isAfter(after));
 
         verify(commentMapper).commentToCommentResponse(comment, 1L, true);
+        verify(publisher).publishEvent(any(LikeChangedEvent.class));
         verify(likeRepository, never()).delete(any(Like.class));
         verifyNoInteractions(likeMapper);
     }
-
 
     @Test
     public void testUnlikeComment() {
@@ -407,6 +418,7 @@ public class CommentServiceTest {
         assertEquals(expectedResponse, response);
 
         verify(likeRepository).delete(existingLike);
+        verify(publisher).publishEvent(any(LikeChangedEvent.class));
         verify(likeRepository, never()).save(any(Like.class));
         verify(commentMapper).commentToCommentResponse(comment, 0L, false);
         verifyNoInteractions(likeMapper);
@@ -419,7 +431,7 @@ public class CommentServiceTest {
         assertThrows(CommentNotFoundException.class,
                 () -> likeService.likeComment(25L, 1L));
 
-        verifyNoInteractions(userRepository, likeRepository, likeMapper);
+        verifyNoInteractions(userRepository, likeRepository, likeMapper, publisher);
     }
 
     @Test
@@ -430,6 +442,6 @@ public class CommentServiceTest {
         assertThrows(UserNotFoundException.class,
                 () -> likeService.likeComment(25L, 1L));
 
-        verifyNoInteractions(likeRepository, likeMapper);
+        verifyNoInteractions(likeRepository, likeMapper, publisher);
     }
 }

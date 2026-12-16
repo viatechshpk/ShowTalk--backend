@@ -286,7 +286,7 @@ class ProgramIntegrationTest extends BaseIntegrationTest {
                 .when()
                 .put("/api/programs/" + programAId)
                 .then()
-                .statusCode(404);
+                .statusCode(403);
 
         assertEquals("Program A", programRepository.findById(programAId).orElseThrow().getTitle());
     }
@@ -327,7 +327,7 @@ class ProgramIntegrationTest extends BaseIntegrationTest {
                 .when()
                 .delete("/api/programs/" + programAId)
                 .then()
-                .statusCode(404);
+                .statusCode(403);
 
         assertTrue(programRepository.existsById(programAId));
     }

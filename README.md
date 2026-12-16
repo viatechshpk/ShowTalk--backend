@@ -264,6 +264,5 @@ Run the full suite with Java 21 and Docker available:
 ./mvnw verify
 ```
 
-The integration tests use an isolated PostgreSQL 16 Testcontainer. No tests
-were run for the current README and handover update; the previous recorded
-results are historical and summarized in [Handover v2](docs/handover.md).
+Project contains 2 security error handler tests, 14 controller layer tests, 82 service layer tests and 69 integration tests. The integration tests use an isolated PostgreSQL 16 Testcontainer.
+The project does not contain any repository layer tests, and some controllers are not tested yet. This remains an open fragility for future work.
