@@ -31,7 +31,7 @@ public class PollEventListener {
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void handlePollVoted(PollVotedEvent e) {
-        send("POLL_VOTED", e.pollId(), e.poll());
+        send("POLL_VOTED", e.programId(), e.poll());
     }
 
     private void send(String type, Long programId, Object payload) {

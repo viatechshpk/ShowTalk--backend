@@ -19,8 +19,9 @@ management. Real-time comment updates and polls are implemented using WebSocket.
 - Admin-only paged user listing and promotion of users to moderator. 
 - Real-time comment creation, deletion, and like-count updates using WebSocket and STOMP.
 - Polls on live programs: moderators create polls with 2-4 options. Polls close manually by the program's moderator or automatically when `closesAt`
-  passes (checked every 30 seconds).
-- Real-time poll creation and close events over WebSocket.
+  passes (checked every 30 seconds). 
+- Authenticated users can vote on live polls only once.
+- Real-time poll creation, close and voted events over WebSocket.
 - PostgreSQL schema and seed data managed by Flyway, validation, CORS, service
   logging, and Swagger UI.
 
@@ -55,12 +56,12 @@ The API runs at `http://localhost:8080`; PostgreSQL listens on `5432` and uses
 the `showtalk` database. Local JWT keys are generated in `.local-keys` if they
 are missing.
 
-Flyway applies `V1__init.sql`, `V2__seed_data.sql`, `V3__create_admin.sql` and `V4__create_poll.sql`
+Flyway applies `V1__init.sql`, `V2__seed_data.sql`, `V3__create_admin.sql`, `V4__create_poll.sql` and `V5__seed_polls.sql`
 to a fresh database. V2 seeds a moderator, two viewers, three programs,
 comments, and likes. Program times are relative to when the migration runs and
 are not refreshed on later starts. V3 seeds an admin with a fixed demo
 credential; do not use that bootstrap credential for a shared deployment. 
-V4 creates the poll, option, and vote tables and seeds one demo poll on the first live program.
+V4 creates the poll, option, and vote tables and seeds one demo poll on the first live program. V5 seeds votes.
 Do not edit migrations already applied to a database; use a new versioned
 migration for later changes.
 
@@ -110,25 +111,28 @@ get moderator access to program endpoints.
 ## API routes
 
 
-| Method   | Path | Access | Current result                                     |
-|----------|---|---|----------------------------------------------------|
-| `POST`   | `/api/auth/register` | Public | `200`, token and user                              |
-| `POST`   | `/api/auth/login` | Public | `200`, token and user                              |
-| `GET`    | `/api/users/me` | Authenticated | `200`, current user                                |
-| `GET`    | `/api/admin/users` | ADMIN | `200`, paged user DTOs                             |
-| `PUT`    | `/api/admin/users/{id}/moderator` | ADMIN | `200`, promoted user DTO                           |
-| `GET`    | `/api/programs` | Public | `200`, paged programs; optional status             |
-| `GET`    | `/api/programs/{id}` | Public | `200`, program                                     |
-| `POST`   | `/api/programs` | MODERATOR | `201`, created program                             |
-| `PUT`    | `/api/programs/{id}` | Owning MODERATOR | `200`, updated program                             |
-| `DELETE` | `/api/programs/{id}` | Owning MODERATOR | `204`                                              |
-| `POST`   | `/api/programs/{programId}/comments` | Authenticated; program LIVE | `201`, created comment                             |
-| `GET`    | `/api/programs/{programId}/comments` | Public or authenticated | `200`, paged comments                              |
-| `DELETE` | `/api/programs/{programId}/comments/{commentId}` | Author or owning MODERATOR | `204`                                              |
-| `POST`   | `/api/comments/{commentId}/likes` | Authenticated | `201`, comment response for both toggle directions |
-| `POST`   | `/api/programs/{programId}/polls` | Owning MODERATOR | `201`, created poll                                |
-| `GET`    | `/api/programs/{programId}/polls` | Public | `200`, all polls                                   |
-| `PATCH`  | `/api/polls/{pollId}/close` | Owning MODERATOR | `201`, updated poll                                |
+| Method   | Path                                             | Access                      | Current result                                     |
+|----------|--------------------------------------------------|-----------------------------|----------------------------------------------------|
+| `POST`   | `/api/auth/register`                             | Public                      | `200`, token and user                              |
+| `POST`   | `/api/auth/login`                                | Public                      | `200`, token and user                              |
+| `GET`    | `/api/users/me`                                  | Authenticated               | `200`, current user                                |
+| `GET`    | `/api/admin/users`                               | ADMIN                       | `200`, paged user DTOs                             |
+| `PUT`    | `/api/admin/users/{id}/moderator`                | ADMIN                       | `200`, promoted user DTO                           |
+| `GET`    | `/api/programs`                                  | Public                      | `200`, paged programs; optional status             |
+| `GET`    | `/api/programs/{id}`                             | Public                      | `200`, program                                     |
+| `POST`   | `/api/programs`                                  | MODERATOR                   | `201`, created program                             |
+| `PUT`    | `/api/programs/{id}`                             | Owning MODERATOR            | `200`, updated program                             |
+| `DELETE` | `/api/programs/{id}`                             | Owning MODERATOR            | `204`                                              |
+| `POST`   | `/api/programs/{programId}/comments`             | Authenticated; program LIVE | `201`, created comment                             |
+| `GET`    | `/api/programs/{programId}/comments`             | Public                      | `200`, paged comments                              |
+| `DELETE` | `/api/programs/{programId}/comments/{commentId}` | Author or owning MODERATOR  | `204`                                              |
+| `POST`   | `/api/comments/{commentId}/likes`                | Authenticated               | `201`, comment response for both toggle directions |
+| `POST`   | `/api/programs/{programId}/polls`                | Owning MODERATOR            | `201`, created poll                                |
+| `GET`    | `/api/programs/{programId}/polls`                | Public                      | `200`, all polls                                   |
+| `POST`   | `/api/polls/{pollId}/vote`                       | Authenticated               | `201`, updated poll                                |
+| `PATCH`  | `/api/polls/{pollId}/close`                      | Owning MODERATOR            | `201`, updated poll                                |
+
+Note: The role ADMIN has full access, so even on MODERATOR / Owning MODERATOR / Author.
 
 ```http
 GET /api/programs?status=LIVE&page=0&size=20&sort=startTime,asc
@@ -167,7 +171,7 @@ with the updated comment response for either action, including the new
 avoid automatic retries or duplicate submissions. Simultaneous toggles are not
 serialized by the application.
 
-### Polls
+### Polls & Votes
 
 Create a poll on a live program with `POST /api/programs/{programId}/polls`
 (owning MODERATOR).
@@ -179,6 +183,8 @@ first. Each option has `voteCount`, `percentage`, and `votedByMe`. Percentages a
 
 `PUT /api/polls/{pollId}/close` closes a poll manually. Polls with `closesAt` in the past are closed automatically by a
 scheduled job that runs every 30 seconds.
+
+`POST /api/polls/{pollId}/vote` allows authenticated users to vote on a live poll, only once.
 
 
 ## Real-time updates (WebSocket)
@@ -196,13 +202,15 @@ The backend uses WebSocket with STOMP to deliver real-time comment updates to su
 
 The backend currently publishes the following event types:
 
-| Event type | Description |
-|---|---|
-| `COMMENT_CREATED` | A new comment has been created. |
-| `COMMENT_DELETED` | A comment has been deleted. |
-| `LIKE_CHANGED` | A comment's like count has changed. |
-| `POLL_CREATED` | A poll was created. Topic: `/polls`. |
-| `POLL_CLOSED` | A poll was closed, manually or automatically. Topic: `/polls`. |
+| Event type        | Description                                                    |
+|-------------------|----------------------------------------------------------------|
+| `COMMENT_CREATED` | A new comment has been created.                                |
+| `COMMENT_DELETED` | A comment has been deleted.                                    |
+| `LIKE_CHANGED`    | A comment's like count has changed.                            |
+| `POLL_CREATED`    | A poll was created. Topic: `/polls`.                           |
+| `POLL_CLOSED`     | A poll was closed, manually or automatically. Topic: `/polls`. |
+| `POLL_VOTED`      | A new vote was added on a poll. Topic: `/polls`.               |
+
 
 ### Event structure
 
@@ -222,6 +230,9 @@ The payload depends on the event type:
 - COMMENT_CREATED: contains the created comment response. 
 - COMMENT_DELETED: contains the deleted comment ID. 
 - LIKE_CHANGED: contains the comment ID and updated like count.
+- POLL_CREATED: contains the created poll response.
+- POLL_VOTED: contains the poll with the changed votes.
+- POLL_CLOSED: contains the poll id and closedAt.
 
 
 ### Event publishing
