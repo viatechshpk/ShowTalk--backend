@@ -159,8 +159,10 @@ public class PollService {
         vote.setCreatedAt(Instant.now());
         voteRepository.save(vote);
 
+        Long programId = poll.getProgram().getId();
+
         PollResponse response = buildResponse(poll, userId);
-        publisher.publishEvent(new PollVotedEvent(pollId, response));
+        publisher.publishEvent(new PollVotedEvent(programId, response));
         return response;
     }
 
@@ -213,5 +215,4 @@ public class PollService {
         // build the full poll response
         return pollMapper.pollToPollResponse(poll, optionResponses);
     }
-
 }

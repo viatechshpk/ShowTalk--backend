@@ -124,13 +124,15 @@ get moderator access to program endpoints.
 | `PUT`    | `/api/programs/{id}`                             | Owning MODERATOR            | `200`, updated program                             |
 | `DELETE` | `/api/programs/{id}`                             | Owning MODERATOR            | `204`                                              |
 | `POST`   | `/api/programs/{programId}/comments`             | Authenticated; program LIVE | `201`, created comment                             |
-| `GET`    | `/api/programs/{programId}/comments`             | Public or authenticated     | `200`, paged comments                              |
+| `GET`    | `/api/programs/{programId}/comments`             | Public                      | `200`, paged comments                              |
 | `DELETE` | `/api/programs/{programId}/comments/{commentId}` | Author or owning MODERATOR  | `204`                                              |
 | `POST`   | `/api/comments/{commentId}/likes`                | Authenticated               | `201`, comment response for both toggle directions |
 | `POST`   | `/api/programs/{programId}/polls`                | Owning MODERATOR            | `201`, created poll                                |
 | `GET`    | `/api/programs/{programId}/polls`                | Public                      | `200`, all polls                                   |
 | `POST`   | `/api/polls/{pollId}/vote`                       | Authenticated               | `201`, updated poll                                |
 | `PATCH`  | `/api/polls/{pollId}/close`                      | Owning MODERATOR            | `201`, updated poll                                |
+
+Note: The role ADMIN has full access, so even on MODERATOR / Owning MODERATOR / Author.
 
 ```http
 GET /api/programs?status=LIVE&page=0&size=20&sort=startTime,asc
@@ -169,7 +171,7 @@ with the updated comment response for either action, including the new
 avoid automatic retries or duplicate submissions. Simultaneous toggles are not
 serialized by the application.
 
-### Polls
+### Polls & Votes
 
 Create a poll on a live program with `POST /api/programs/{programId}/polls`
 (owning MODERATOR).
@@ -228,6 +230,9 @@ The payload depends on the event type:
 - COMMENT_CREATED: contains the created comment response. 
 - COMMENT_DELETED: contains the deleted comment ID. 
 - LIKE_CHANGED: contains the comment ID and updated like count.
+- POLL_CREATED: contains the created poll response.
+- POLL_VOTED: contains the poll with the changed votes.
+- POLL_CLOSED: contains the poll id and closedAt.
 
 
 ### Event publishing
