@@ -13,5 +13,4 @@ class ShowTalkApplicationTests {
 	@Test
 	void contextLoads() {
 	}
-
 }
